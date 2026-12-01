@@ -98,6 +98,12 @@ export type DeckDrawn = { kind: "drawn"; url: string; on: "screen" | "wiki" | "i
 export interface Turn {
   role: "user" | "assistant";
   text: string;
+  /** When it was asked or answered (ms; turns from before Dec 1 2026 have none). */
+  at?: number;
+  /** Questions only: the question's id on the account ("d…-q" for this Deck's, another device's otherwise). */
+  mid?: string;
+  /** Answers only: it came from the account (asked on the desktop app, the web app or another Deck). */
+  fromAccount?: boolean;
   /** Answers only: its video or picture, found after the answer arrived (visualId finds the answer again). */
   visual?: DeckVisual;
   visualRef?: string;
@@ -272,6 +278,11 @@ export const visual = callable<[req: { game: string; question: string; answer: s
 export type DeckRecap = { title: string; place: string; lastAsked: string; steps: string[]; at: number };
 export const saveRecap = callable<[req: { gameKey: string; title: string; place: string; lastAsked: string; steps: string[] }], { ok: boolean }>("save_recap");
 export const getRecap = callable<[req: { gameKey: string }], { ok: boolean; recap: DeckRecap | null }>("get_recap");
+/** One question and its answer on the account (any device's; the server's /api/account/turns). mid: the question's id. */
+export type SharedTurn = { mid: string; q: string; answer: string; at: number; model?: string; title?: string; steps?: QuestStep[]; combat?: boolean; place?: string; sources?: { url: string; title: string; site: string }[] };
+/** The account's questions (owner, Dec 1 2026): each answer saved to the game's space, and the game's latest read back. Linked accounts only. */
+export const saveTurn = callable<[req: { game: GameInfo; turn: { id: string; q: string; voice?: boolean; at: number; answer: string; model?: string; title?: string; steps?: QuestStep[]; combat?: boolean; sources?: { url: string; title: string; site: string }[] }; place?: { name: string; story?: string } | null }], { ok: boolean; guest?: boolean }>("save_turn");
+export const accountTurns = callable<[req: { game: GameInfo }], { ok: boolean; guest?: boolean; turns: SharedTurn[] }>("account_turns");
 /** Drawn answers: the answer drawn on the question's screenshot (the backend keeps it a few minutes), or none. */
 export const drawn = callable<[req: { game: string; question: string; answer: string; shotOnly?: boolean }], { ok: boolean; drawn: DeckDrawn | null }>("drawn");
 /** Help me here (roadmap item 30): where in the guide the player is, from a screenshot, and what they're doing. */

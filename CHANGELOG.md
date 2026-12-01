@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.1
+- Your questions now follow you between the Deck, the desktop app and the web app. With your account linked, every
+  answer you get on the Deck is saved to that game on your account, and opening the menu brings in the questions you
+  asked about the game on your PC or phone. They also stay after Steam restarts.
+
 ## 0.25.0
 - A tidier panel with fewer presses: Speak comes first, the quick questions fit on one row with More… for the rest,
   and the Ask button only shows once you've typed something.

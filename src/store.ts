@@ -46,7 +46,12 @@ export function setChat(patch: Partial<ChatState>): void {
   listeners.forEach((l) => l());
 }
 
+/** When each game's conversation was started over (New conversation): the account's older questions don't come back. */
+const startedOver = new Map<string, number>();
+export const startedOverAt = (gameKey: string | null): number => startedOver.get(gameKey ?? "") ?? 0;
+
 export function resetConversation(gameKey: string | null): void {
+  startedOver.set(gameKey ?? "", Date.now());
   setChat({ history: [], error: null, notice: null, screenshotNote: null, limitReached: false, signInNudge: false, gameKey, pending: null, freshAnswer: false });
 }
 

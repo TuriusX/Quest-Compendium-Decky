@@ -1081,6 +1081,36 @@ class Plugin:
         self._save()
         return {"ok": True}
 
+    # ---- the account's questions (owner, Dec 1 2026: the Deck, the desktop app and the web app share each game's) ------
+
+    async def _account_token(self) -> Optional[str]:
+        """A linked account's token, or None (a guest's questions stay on this Deck)."""
+        if not self.state.get("auth"):
+            return None
+        token, is_guest, _ = await self._bearer()
+        return token if token and not is_guest else None
+
+    async def save_turn(self, req: Dict[str, Any]) -> Dict[str, Any]:
+        """One question and its answer saved to the game's space on the account (the server's /api/account/turn), so the
+        desktop app and the web app show it too. Linked accounts only."""
+        token = await self._account_token()
+        if not token:
+            return {"ok": False, "guest": True}
+        status, data = await self._http("POST", "/api/account/turn", body=req, token=token, timeout_s=SHORT_TIMEOUT_S)
+        if status != 200:
+            decky.logger.info(f"Question not saved to the account ({status}): {str(data.get('error') or '')[:120]}")
+        return {"ok": status == 200}
+
+    async def account_turns(self, req: Dict[str, Any]) -> Dict[str, Any]:
+        """The game's latest questions and answers on the account (any device's). Linked accounts only."""
+        token = await self._account_token()
+        if not token:
+            return {"ok": False, "guest": True, "turns": []}
+        status, data = await self._http("POST", "/api/account/turns", body={"game": req.get("game"), "max": 20}, token=token, timeout_s=SHORT_TIMEOUT_S)
+        if status != 200 or not isinstance(data.get("turns"), list):
+            return {"ok": False, "turns": []}
+        return {"ok": True, "turns": data["turns"][:40]}
+
     async def get_recap(self, req: Dict[str, Any]) -> Dict[str, Any]:
         """The recap saved for a game, or None."""
         rec = (self.state.get("recaps") or {}).get(str(req.get("gameKey") or "")[:120])

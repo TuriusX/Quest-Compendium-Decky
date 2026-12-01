@@ -9,7 +9,8 @@ import {
 import { offerWorth } from "../worthBus";
 import { useEffect, useRef, useState } from "react";
 import { FaCog, FaComments, FaPlus } from "react-icons/fa";
-import { ask, AskRequest, AnswerModel, getQuota, getState, guideFind, learnGame, locate, PluginState, Turn, visual, drawn, getRecap, saveRecap } from "../api";
+import { ask, AskRequest, AnswerModel, getQuota, getState, guideFind, learnGame, locate, PluginState, Turn, visual, drawn, getRecap, saveRecap, saveTurn, accountTurns } from "../api";
+import { deckMid, mergeShared } from "../accountSync";
 import { balancesOf, deviceTimeZone, modelLabel, questionsLine } from "../answerModel";
 import { AnswerMeter } from "./AnswerMeter";
 import { UpdateNotice } from "./UpdateNotice";
@@ -22,7 +23,7 @@ import { MissablesHere } from "./MissablesHere";
 import { setTab, useBrowser } from "../browser";
 import { aiLanguageName, getLocale, setLocaleSetting, useT } from "../i18n";
 import { ANSWER_ROUTE, openPage, SETTINGS_ROUTE } from "../routes";
-import { getChat, hideDrawn, hideVisual, keepRecentShots, lastAnswerTurn, lastMarkedAnswer, lastQuestion, mergeQuota, resetConversation, setChat, setTurnDrawn, setTurnVisual, switchConversation, useChat } from "../store";
+import { getChat, hideDrawn, hideVisual, keepRecentShots, lastAnswerTurn, lastMarkedAnswer, lastQuestion, mergeQuota, resetConversation, setChat, setTurnDrawn, setTurnVisual, startedOverAt, switchConversation, useChat } from "../store";
 import { DeckVisual } from "./DeckVisual";
 import { DeckDrawn } from "./DeckDrawn";
 import { agoText, recapFrom, recapShowing, RECAP_GAP_MS, setRecapShowing } from "../recap";
@@ -221,6 +222,25 @@ export function QuickAccessPanel() {
     setPendingSwitch(null);
     if (switchConversation(key) && key && game) setSwitchedTo(game.name);
   };
+  // The account's questions for this game (owner, Dec 1 2026): asked on the desktop app, the web app or another Deck.
+  // When the menu opens or the game changes (at most every 20 s per game), the ones this Deck doesn't have join the
+  // conversation in the order they were asked. Linked accounts only (main.py account_turns); never while answering.
+  const sharedAt = useRef<Record<string, number>>({});
+  useEffect(() => {
+    if (!qamVisible || !ps?.linked || !game || game.ask || game.key !== chat.gameKey || chat.busy) return;
+    const key = game.key;
+    if (Date.now() - (sharedAt.current[key] || 0) < 20_000) return;
+    sharedAt.current[key] = Date.now();
+    void accountTurns({ game: { name: game.name, appId: game.appId } }).then((r) => {
+      const now = getChat();
+      if (!r?.ok || !r.turns?.length || now.gameKey !== key || now.busy) return;
+      const merged = mergeShared(now.history, r.turns.filter((x) => x.at > startedOverAt(key)));
+      if (!merged) return;
+      setChat({ history: keepRecentShots(merged) });
+      const latest = [...merged].reverse().find((x) => x.role === "assistant" && x.place);
+      if (latest?.fromAccount && latest.place) rememberPlace(game.name, latest.place);
+    }).catch(() => {});
+  }, [qamVisible, ps?.linked, game?.key, chat.gameKey, chat.busy]);
   // "Where was I?" (session companion step 1): a game that starts after a day or more away shows what the player was
   // last doing there, at the top of the Ask tab, until dismissed or the next question.
   const [recap, setRecap] = useState(recapShowing());
@@ -373,7 +393,8 @@ export function QuickAccessPanel() {
       } else if (res.ok && res.text) {
         offerWorth(res.worth);
         if (res.place?.name && liveGame?.name) rememberPlace(liveGame.name, res.place.name);
-        const answerTurn: Turn = { role: "assistant", text: res.text };
+        const askedAt = Date.now();
+        const answerTurn: Turn = { role: "assistant", text: res.text, at: askedAt + 1 };
         if (res.screenshot === "attached") answerTurn.sawShot = true;
         if (res.qtype) answerTurn.qtype = res.qtype;
         if (res.modelUsed) answerTurn.model = res.modelUsed;
@@ -402,7 +423,16 @@ export function QuickAccessPanel() {
           const looks = (res.objectiveLooksDone ?? []).filter((i) => !done.has(i) && !!ot.steps?.[i]);
           before[objNow.index] = { ...ot, doneSteps: [...done].sort((a, b) => a - b), looksDone: looks.length ? Math.min(...looks) : undefined };
         }
-        patch.history = keepRecentShots([...before, { role: "user", text: q }, answerTurn]);
+        patch.history = keepRecentShots([...before, { role: "user", text: q, at: askedAt, mid: deckMid(answerTurn.visualId!) }, answerTurn]);
+        // The account (linked Decks): this question and answer go to the game's space, so the desktop app and the web
+        // app show it too (main.py save_turn; a guest's stay on this Deck).
+        if (liveGame) {
+          void saveTurn({
+            game: liveGame,
+            turn: { id: answerTurn.visualId!, q: opts.audio ? "" : q, voice: !!opts.audio, at: askedAt, answer: res.text, model: res.modelUsed, title: res.title, steps: res.steps, combat: res.combat, sources: res.sourceLinks },
+            place: res.place?.name ? res.place : null,
+          }).catch(() => {});
+        }
         if (answerTurn.checkId && answerTurn.shot && answerTurn.points) {
           const { checkId, shot, points } = answerTurn;
           // After the answer is stored (the check finds it again by its checkId).
@@ -444,7 +474,7 @@ export function QuickAccessPanel() {
   const earlier = Math.max(0, chat.history.filter((turn) => turn.role === "user").length - 1);
   const q = chat.quota;
   // The questions left, as one count (the top card's chip).
-  const leftN: number | null = bal.pro !== null || bal.fast !== null ? (bal.pro ?? 0) + (bal.fast ?? 0) : typeof q?.left === "number" ? q.left : null;
+  const leftN: number | null = bal.pro !== null || bal.fast !== null ? (bal.pro ?? 0) + (bal.fast ?? 0) : typeof q?.left === "number" ? q.left : null;
   // Answer-first: once there's a question in flight, an answer or a problem, it sits right under Help me here.
   const showAnswerSection = chat.busy || !!answer || !!chat.error || !!chat.notice || !!chat.screenshotNote;
   const canRetry = !!chat.error && !chat.busy && !chat.limitReached && !!chat.pending;
