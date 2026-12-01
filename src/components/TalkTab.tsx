@@ -1,24 +1,21 @@
 // The Talk tab (owner, Dec 1 2026: "redesign the decky app around talk first"; design page
 // https://claude.ai/artifact/2nWSfTxgRTTT2sd3Xqkm36): what the panel opens on. A to talk (it sends when you stop
 // talking; A again sends now, B cancels), the reply written and read by the game's narrator, X Go deeper (a full answer
-// in Ask), Y Say it again. Typing, two quick questions and Help me here sit under it.
+// in Ask), Y Say it again. Two quick questions and Type instead (a dialog: owner, Dec 1 2026) sit under it. (Help me
+// here was taken out on Dec 1 2026, owner: "It is not needed anymore in these apps.")
 import { DialogButton, Focusable, PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
-import type { ReactNode } from "react";
 import { FaMicrophone } from "react-icons/fa";
 import { useT } from "../i18n";
+import { openTyping } from "./TypeModal";
 import { cancelListening, lastExchange, listen, sayAgain, send, setTalkPref, stopVoice, talkPrefs, useTalk, type TalkCtx } from "../talk";
 
-export function TalkTab({ ctx, ready, canListen, onDeeper, onHelp, helping, typeBox }: {
+export function TalkTab({ ctx, ready, canListen, onDeeper }: {
   ctx: TalkCtx;
   ready: boolean;
   /** The Deck has a recorder (pw-record or arecord). */
   canListen: boolean;
   /** Go deeper: the question asked again as a full answer, in Ask. */
   onDeeper: (q: string) => void;
-  onHelp: () => void;
-  helping: boolean;
-  /** The typed box (the panel's AskBox, sending to Talk). */
-  typeBox: ReactNode;
 }) {
   const t = useT();
   const s = useTalk();
@@ -112,13 +109,10 @@ export function TalkTab({ ctx, ready, canListen, onDeeper, onHelp, helping, type
         </Focusable>
       </PanelSectionRow>
       <PanelSectionRow>
-        <Focusable className="qc-help-row" flow-children="horizontal">
-          <DialogButton className="qc-help-btn" disabled={helping} onClick={onHelp}>
-            {helping ? t("help.working") : t("help.button")}
-          </DialogButton>
-        </Focusable>
+        <DialogButton disabled={!ready || busy} onClick={() => openTyping({ title: t("talkt.typeTitle"), label: t("talkt.type"), sendLabel: t("talkt.send"), onSend: (text) => void send({ text }, ctx) })}>
+          {t("talkt.typeBtn")}
+        </DialogButton>
       </PanelSectionRow>
-      {typeBox}
 
       <PanelSectionRow>
         <ToggleField label={t("talkt.immersive")} description={t("talkt.immersiveSub")} checked={prefs.immersive} onChange={(v) => setTalkPref("immersive", v)} />

@@ -9,10 +9,11 @@ import {
 import { offerWorth } from "../worthBus";
 import { useEffect, useRef, useState } from "react";
 import { FaCog, FaComments, FaPlus } from "react-icons/fa";
-import { ask, AskRequest, AnswerModel, getQuota, getState, guideFind, learnGame, locate, PluginState, Turn, visual, drawn, getRecap, saveRecap, saveTurn, accountTurns } from "../api";
+import { ask, AskRequest, AnswerModel, getQuota, getState, learnGame, PluginState, Turn, visual, drawn, getRecap, saveRecap, saveTurn, accountTurns } from "../api";
 import { deckMid, mergeShared } from "../accountSync";
 import { TalkTab } from "./TalkTab";
-import { send as talkSend, switchTalk, talkFromAccount, useTalk } from "../talk";
+import { openTyping } from "./TypeModal";
+import { switchTalk, talkFromAccount, useTalk } from "../talk";
 import { balancesOf, deviceTimeZone, modelLabel, questionsLine } from "../answerModel";
 import { AnswerMeter } from "./AnswerMeter";
 import { UpdateNotice } from "./UpdateNotice";
@@ -23,7 +24,7 @@ import { lastPlace, rememberPlace } from "../qcGuides";
 import { guideContextFor } from "../guideHere";
 import { MissablesHere } from "./MissablesHere";
 import { setTab, useBrowser } from "../browser";
-import { aiLanguageName, getLocale, setLocaleSetting, useT } from "../i18n";
+import { aiLanguageName, setLocaleSetting, useT } from "../i18n";
 import { ANSWER_ROUTE, openPage, SETTINGS_ROUTE } from "../routes";
 import { getChat, hideDrawn, hideVisual, keepRecentShots, lastAnswerTurn, lastMarkedAnswer, lastQuestion, mergeQuota, resetConversation, setChat, setTurnDrawn, setTurnVisual, startedOverAt, switchConversation, useChat } from "../store";
 import { DeckVisual } from "./DeckVisual";
@@ -101,55 +102,6 @@ function TopUp({ quota }: { quota: ReturnType<typeof getChat>["quota"] }) {
   return <>{questionsLine(quota, t, now)}</>;
 }
 
-/**
- * The typed question and Ask (owner, Nov 16 2026): the text lives here, so typing on the touch keyboard only redraws
- * this box, not the whole conversation (follow-up typing was choppy and missed touches).
- */
-export function AskBox({ followUp, busy, ready, onAsk, label, button }: { followUp: boolean; busy: boolean; ready: boolean; onAsk: (q: string) => void; label?: string; button?: string }) {
-  const t = useT();
-  // The box keeps its own text (owner, Nov 16 2026: with Steam's touch keyboard, writing the text back into the box on
-  // every key dropped presses). React only learns whether it's empty (for Ask) and reads it when sending; a new key
-  // after sending gives an empty box.
-  const text = useRef("");
-  const [hasText, setHasText] = useState(false);
-  const [box, setBox] = useState(0);
-  const send = () => {
-    const q = text.current;
-    if (!q.trim() || busy || !ready) return;
-    onAsk(q);
-    text.current = "";
-    setHasText(false);
-    setBox((n) => n + 1);
-  };
-  return (
-    <>
-      <PanelSectionRow>
-        <TextField
-          key={box}
-          label={label ?? (followUp ? t("ask.followup") : t("ask.type"))}
-          defaultValue=""
-          disabled={busy}
-          onChange={(e) => {
-            text.current = (e.target as HTMLInputElement).value;
-            const has = !!text.current.trim();
-            setHasText((was) => (was === has ? was : has));
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") send();
-          }}
-        />
-      </PanelSectionRow>
-      {/* Ask only once there's something to send (owner, Nov 24 2026, Deck audit: a greyed-out Ask was always a row). */}
-      {(hasText || busy) && (
-        <PanelSectionRow>
-          <ButtonItem layout="below" disabled={busy || !ready || !hasText} onClick={send}>
-            {busy ? t("ask.sending") : button ?? t("ask.button")}
-          </ButtonItem>
-        </PanelSectionRow>
-      )}
-    </>
-  );
-}
 
 export function QuickAccessPanel() {
   const t = useT();
@@ -171,7 +123,6 @@ export function QuickAccessPanel() {
   const [showSub, setShowSub] = useState(false);
   // The rest of the quick questions, opened by More... in their row (Nov 24 2026, Deck audit).
   const [moreOpen, setMoreOpen] = useState(false);
-  const [helping, setHelping] = useState(false);
   // The question being worked on: whether a screenshot went with it, and which model answers (the working state).
   const [working, setWorking] = useState<{ shot: boolean; model: AnswerModel }>({ shot: false, model: "pro" });
   const update = useUpdate();
@@ -298,44 +249,7 @@ export function QuickAccessPanel() {
    * opts.quick: a quick question's id (its label is the question; the server adds what it asks for).
    * opts.audio: hold to talk's recording (the question is spoken; a screenshot goes with it).
    */
-  /**
-   * Help me here (owner, Nov 15 2026; roadmap item 30): a screenshot of the game, where in its guide the player is and
-   * what they're doing, then a video or picture for that objective, all said in a short note in the conversation.
-   * Locate me's own daily allowance, not a question.
-   */
-  const helpHere = async () => {
-    if (helping || getChat().busy) return;
-    const running = currentGame() ?? game;
-    const say = (text: string, goal = "") => {
-      const turn: Turn = { role: "assistant", text, model: t("help.label") };
-      if (goal) turn.visualId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      setChat({ history: keepRecentShots([...getChat().history, turn]), freshAnswer: true, error: null });
-      return turn.visualId;
-    };
-    if (!running || running.ask) { say(t("help.noGame")); return; }
-    setHelping(true);
-    try {
-      // Any game (owner, Nov 15 2026): a guide's areas are a list to pick from; without one the server names the area.
-      const g = await guideFind(running.name, getLocale()).catch(() => null);
-      const r = await locate({ game: running.name, guideKey: g?.ok && g.key ? g.key : "", areas: g?.ok && g.areas?.length ? g.areas.map((a) => ({ name: a.name, story: a.story })) : [] });
-      if (!r.ok) { say(r.limitReached ? (r.error || t("help.limit")) : t("help.fail")); return; }
-      if (!r.area || r.area === "unknown") { say(t("help.unknown")); return; }
-      if (!r.confident) { say(t("help.unsure", { place: r.area })); return; }
-      offerWorth(r.worth);
-      rememberPlace(running.name, r.area);
-      const goal = String(r.doing?.objective || r.doing?.activity || "").trim();
-      const vid = say(goal ? t("help.done", { place: r.area, goal }) : t("help.doneNoGoal", { place: r.area }), goal);
-      if (vid && goal) {
-        void visual({ game: running.name, question: `How do I ${goal.replace(/[.?!]+$/, "")}?`, answer: goal })
-          .then((v) => { if (v?.visual) setTurnVisual(vid, v.visual, v.ref); })
-          .catch(() => {});
-      }
-    } catch {
-      say(t("help.fail"));
-    } finally {
-      setHelping(false);
-    }
-  };
+  // (Help me here was taken out on Dec 1 2026, owner: "It is not needed anymore in these apps.")
 
   const submit = async (question: string, opts: { shot?: boolean; quick?: QuickId; audio?: string } = {}) => {
     const q = question.trim();
@@ -775,7 +689,12 @@ export function QuickAccessPanel() {
           <div className="qc-note qc-meter-note" style={{ marginTop: 4 }}>{modelNote}</div>
         </PanelSectionRow>
       )}
-      <AskBox followUp={!!answer} busy={chat.busy} ready={!!ps} onAsk={(text) => void submit(text)} />
+      {/* Typing in its own dialog (Dec 1 2026: letters typed on the touch keyboard went missing in the panel). */}
+      <PanelSectionRow>
+        <DialogButton disabled={chat.busy || !ps} onClick={() => openTyping({ title: t("ask.typeTitle"), label: answer ? t("ask.followup") : t("ask.typeLabel"), sendLabel: t("ask.button"), onSend: (text) => void submit(text) })}>
+          {answer ? t("ask.typeFollowup") : t("ask.typeBtn")}
+        </DialogButton>
+      </PanelSectionRow>
     </PanelSection>
   );
 
@@ -790,10 +709,7 @@ export function QuickAccessPanel() {
       ctx={talkCtx}
       ready={!!ps}
       canListen={canTalk}
-      helping={helping}
-      onHelp={() => { setTab("companion"); void helpHere(); }}
       onDeeper={(question) => { setTab("companion"); void submit(question, { shot: true }); }}
-      typeBox={<AskBox followUp={false} busy={talkState.phase === "thinking"} ready={!!ps} label={t("talkt.type")} button={t("talkt.send")} onAsk={(text) => void talkSend({ text }, talkCtx)} />}
     />
   );
 

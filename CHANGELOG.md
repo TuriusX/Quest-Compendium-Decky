@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.1
+- Typing works again: Type instead (Talk) and Type a question (Ask) open their own box, so every letter you tap on
+  the touch keyboard lands.
+- Help me here is gone; Talk and Ask cover it.
+
 ## 0.26.0
 - **Talk comes first.** The panel opens on Talk: press A and say what you need, and the game's narrator answers out
   loud while the words appear. It sends when you stop talking; A sends right away, B cancels. The voice keeps going
