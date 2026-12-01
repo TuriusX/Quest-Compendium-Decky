@@ -441,6 +441,22 @@ const CSS = `
 .qc-site-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; }
 .qc-site-grid > * { min-width: 0 !important; padding: 7px 4px !important; font-size: 12px !important; }
 .qc-link-ext { opacity: 0.6; font-size: 11px; }
+/* Talk (Dec 1 2026): the big talk button, the conversation, the reply being written. Talk's own green. */
+.qc-talk-wrap { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.qc-talk-mic { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 8px; border-radius: 12px; border: 1px solid rgba(110,231,183,.45); background: rgba(110,231,183,.08); text-align: center; color: #f4f1ff; }
+.qc-talk-mic.qc-talk-focus { outline: 2px solid #fff; outline-offset: 2px; background: rgba(110,231,183,.16); }
+.qc-talk-mic.qc-talk-live { background: rgba(110,231,183,.18); box-shadow: 0 0 0 3px rgba(110,231,183,.22); }
+.qc-talk-mic.qc-talk-off { opacity: .6; }
+.qc-talk-mic-dot { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #6ee7b7; background: rgba(110,231,183,.14); color: #6ee7b7; font-size: 17px; }
+.qc-talk-live .qc-talk-mic-dot { animation: qc-talk-pulse 1.4s ease-in-out infinite; }
+@keyframes qc-talk-pulse { 50% { box-shadow: 0 0 0 7px rgba(110,231,183,.15); } }
+.qc-talk-mic-big { font-weight: 800; font-size: 14px; }
+.qc-talk-mic-sub { font-size: 11px; color: #b9b2d6; }
+.qc-talk-conv { display: flex; flex-direction: column; gap: 6px; }
+.qc-talk-you { align-self: flex-end; max-width: 88%; background: #2a2148; padding: 5px 9px; border-radius: 10px 10px 2px 10px; font-size: 12.5px; color: #f4f1ff; }
+.qc-talk-ai { align-self: flex-start; max-width: 96%; background: rgba(255,255,255,.04); border: 1px solid rgba(168,127,251,.22); padding: 6px 9px; border-radius: 10px 10px 10px 2px; font-size: 12.5px; color: #e6e1f7; white-space: pre-wrap; }
+.qc-talk-who { font-size: 10.5px; color: #6ee7b7; font-weight: 700; margin-bottom: 2px; }
+.qc-talk-writing { border-color: rgba(110,231,183,.45); }
 `;
 
 /** Render once per screen (panel or page). Duplicate style tags are harmless. */

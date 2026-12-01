@@ -54,8 +54,8 @@ export interface PageDoc {
   note?: string;
 }
 
-/** The panel's tabs: Ask ("companion"), Quest log and Guides ("browser"). */
-export type Tab = "companion" | "log" | "browser";
+/** The panel's tabs: Talk (first since Dec 1 2026), Ask ("companion"), Quest log and Guides ("browser"). */
+export type Tab = "talk" | "companion" | "log" | "browser";
 type View = "home" | "results" | "page";
 
 interface Snapshot {
@@ -78,7 +78,7 @@ export interface BrowserState extends Snapshot {
 }
 
 let state: BrowserState = {
-  tab: "companion",
+  tab: "talk",
   view: "home",
   query: "",
   results: [],

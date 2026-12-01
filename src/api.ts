@@ -282,7 +282,16 @@ export const getRecap = callable<[req: { gameKey: string }], { ok: boolean; reca
 export type SharedTurn = { mid: string; q: string; answer: string; at: number; model?: string; title?: string; steps?: QuestStep[]; combat?: boolean; place?: string; sources?: { url: string; title: string; site: string }[] };
 /** The account's questions (owner, Dec 1 2026): each answer saved to the game's space, and the game's latest read back. Linked accounts only. */
 export const saveTurn = callable<[req: { game: GameInfo; turn: { id: string; q: string; voice?: boolean; at: number; answer: string; model?: string; title?: string; steps?: QuestStep[]; combat?: boolean; sources?: { url: string; title: string; site: string }[] }; place?: { name: string; story?: string } | null }], { ok: boolean; guest?: boolean }>("save_turn");
-export const accountTurns = callable<[req: { game: GameInfo }], { ok: boolean; guest?: boolean; turns: SharedTurn[] }>("account_turns");
+export const accountTurns = callable<[req: { game: GameInfo }], { ok: boolean; guest?: boolean; turns: SharedTurn[]; talk?: TalkMessage[] }>("account_turns");
+/** One Talk message (the account's tab.talk; ids "dk…" from this Deck, "k…" from the desktop and the web app). */
+export type TalkMessage = { id: string; role: "user" | "assistant"; text: string; at: number };
+export const saveTalk = callable<[req: { game: GameInfo; messages: { id: string; role: "user" | "assistant"; text: string; timestamp: number }[] }], { ok: boolean }>("save_talk");
+/** Talk (owner, Dec 1 2026): one reply, streamed to the panel as "qc_talk" events while it's written. */
+export type TalkRequest = { id: string; text?: string; audio?: string; history: { role: string; text: string }[]; game: GameInfo | null; place?: { name: string } | null; language?: string; immersive?: boolean; timeZone?: string };
+export type TalkResult = { ok: boolean; text?: string; heard?: string; talkLeft?: number; limit?: boolean; error?: string; notice?: string | null };
+export const talk = callable<[req: TalkRequest], TalkResult>("talk");
+/** One sentence in a voice (the game's narrator when immersive), as a data URL to play. */
+export const speak = callable<[req: { text: string; game?: string; immersive?: boolean; voice?: string }], { ok: boolean; audio?: string; error?: string }>("speak");
 /** Drawn answers: the answer drawn on the question's screenshot (the backend keeps it a few minutes), or none. */
 export const drawn = callable<[req: { game: string; question: string; answer: string; shotOnly?: boolean }], { ok: boolean; drawn: DeckDrawn | null }>("drawn");
 /** Help me here (roadmap item 30): where in the guide the player is, from a screenshot, and what they're doing. */

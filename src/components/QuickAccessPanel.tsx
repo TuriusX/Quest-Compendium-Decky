@@ -11,10 +11,12 @@ import { useEffect, useRef, useState } from "react";
 import { FaCog, FaComments, FaPlus } from "react-icons/fa";
 import { ask, AskRequest, AnswerModel, getQuota, getState, guideFind, learnGame, locate, PluginState, Turn, visual, drawn, getRecap, saveRecap, saveTurn, accountTurns } from "../api";
 import { deckMid, mergeShared } from "../accountSync";
+import { TalkTab } from "./TalkTab";
+import { send as talkSend, switchTalk, talkFromAccount, useTalk } from "../talk";
 import { balancesOf, deviceTimeZone, modelLabel, questionsLine } from "../answerModel";
 import { AnswerMeter } from "./AnswerMeter";
 import { UpdateNotice } from "./UpdateNotice";
-import { useUpdate } from "../update";
+import { checkSoon, useUpdate } from "../update";
 import { currentGame, fallbackGameName, refreshGame, useCurrentGame } from "../game";
 import { followGame } from "../running";
 import { lastPlace, rememberPlace } from "../qcGuides";
@@ -103,7 +105,7 @@ function TopUp({ quota }: { quota: ReturnType<typeof getChat>["quota"] }) {
  * The typed question and Ask (owner, Nov 16 2026): the text lives here, so typing on the touch keyboard only redraws
  * this box, not the whole conversation (follow-up typing was choppy and missed touches).
  */
-function AskBox({ followUp, busy, ready, onAsk }: { followUp: boolean; busy: boolean; ready: boolean; onAsk: (q: string) => void }) {
+export function AskBox({ followUp, busy, ready, onAsk, label, button }: { followUp: boolean; busy: boolean; ready: boolean; onAsk: (q: string) => void; label?: string; button?: string }) {
   const t = useT();
   // The box keeps its own text (owner, Nov 16 2026: with Steam's touch keyboard, writing the text back into the box on
   // every key dropped presses). React only learns whether it's empty (for Ask) and reads it when sending; a new key
@@ -124,7 +126,7 @@ function AskBox({ followUp, busy, ready, onAsk }: { followUp: boolean; busy: boo
       <PanelSectionRow>
         <TextField
           key={box}
-          label={followUp ? t("ask.followup") : t("ask.type")}
+          label={label ?? (followUp ? t("ask.followup") : t("ask.type"))}
           defaultValue=""
           disabled={busy}
           onChange={(e) => {
@@ -141,7 +143,7 @@ function AskBox({ followUp, busy, ready, onAsk }: { followUp: boolean; busy: boo
       {(hasText || busy) && (
         <PanelSectionRow>
           <ButtonItem layout="below" disabled={busy || !ready || !hasText} onClick={send}>
-            {busy ? t("ask.sending") : t("ask.button")}
+            {busy ? t("ask.sending") : button ?? t("ask.button")}
           </ButtonItem>
         </PanelSectionRow>
       )}
@@ -155,6 +157,8 @@ export function QuickAccessPanel() {
   const game = useCurrentGame(qamVisible);
   const chat = useChat();
   const browser = useBrowser();
+  // A new version is looked for each time the menu opens (at most every 5 minutes), so its notice shows quickly.
+  useEffect(() => { if (qamVisible) checkSoon(); }, [qamVisible]);
   const [ps, setPs] = useState<PluginState | null>(null);
   // Asking, Help me here and a new answer bring the answer area into view (it's above the question box).
   const answerTop = useRef<HTMLDivElement>(null);
@@ -226,6 +230,9 @@ export function QuickAccessPanel() {
   // When the menu opens or the game changes (at most every 20 s per game), the ones this Deck doesn't have join the
   // conversation in the order they were asked. Linked accounts only (main.py account_turns); never while answering.
   const sharedAt = useRef<Record<string, number>>({});
+  // Talk keeps one conversation per game, like Ask (src/talk.ts).
+  useEffect(() => switchTalk(chat.gameKey), [chat.gameKey]);
+  const talkState = useTalk();
   useEffect(() => {
     if (!qamVisible || !ps?.linked || !game || game.ask || game.key !== chat.gameKey || chat.busy) return;
     const key = game.key;
@@ -233,6 +240,7 @@ export function QuickAccessPanel() {
     sharedAt.current[key] = Date.now();
     void accountTurns({ game: { name: game.name, appId: game.appId } }).then((r) => {
       const now = getChat();
+      if (r?.ok) talkFromAccount(key, r.talk);
       if (!r?.ok || !r.turns?.length || now.gameKey !== key || now.busy) return;
       const merged = mergeShared(now.history, r.turns.filter((x) => x.at > startedOverAt(key)));
       if (!merged) return;
@@ -565,7 +573,7 @@ export function QuickAccessPanel() {
         {/* The questions left (owner, Nov 24 2026, Deck audit): the one count on the panel, and the way into Premium. Pressed,
             it shows when more arrive and, off Premium, the Premium QR code (Subscribe was a button beside Help me here). */}
         <DialogButton className={`qc-chip qc-chip-btn${q?.isPremium ? " qc-chip-gold" : ""}${leftN === 0 ? " qc-chip-out" : ""}`} disabled={!q} onClick={() => setShowSub((v) => !v)} aria-expanded={showSub}>
-          {!q ? t("card.checking") : t("status.left", { n: leftN ?? "?" })}
+          {tab === "talk" && talkState.left !== null ? t("talkt.chip", { n: talkState.left }) : !q ? t("card.checking") : t("status.left", { n: leftN ?? "?" })}
           <span className="qc-chip-caret" aria-hidden="true">{showSub ? "▾" : "▸"}</span>
         </DialogButton>
       </div>
@@ -771,6 +779,24 @@ export function QuickAccessPanel() {
     </PanelSection>
   );
 
+  // ---- The Talk tab (first since Dec 1 2026): talk to the game's narrator; Go deeper is a full answer in Ask ----
+  const talkGame = game && !game.ask ? { name: game.name, appId: game.appId } : (() => {
+    const name = fallbackGameName(chat.gameKey);
+    return name ? { name, appId: 0 } : null;
+  })();
+  const talkCtx = { gameKey: chat.gameKey, game: talkGame, place: talkGame ? lastPlace(talkGame.name) : null, language: aiLanguageName(), timeZone: deviceTimeZone() };
+  const talkTab = (
+    <TalkTab
+      ctx={talkCtx}
+      ready={!!ps}
+      canListen={canTalk}
+      helping={helping}
+      onHelp={() => { setTab("companion"); void helpHere(); }}
+      onDeeper={(question) => { setTab("companion"); void submit(question, { shot: true }); }}
+      typeBox={<AskBox followUp={false} busy={talkState.phase === "thinking"} ready={!!ps} label={t("talkt.type")} button={t("talkt.send")} onAsk={(text) => void talkSend({ text }, talkCtx)} />}
+    />
+  );
+
   // ---- The quest log tab ----
   const logTab = (
     <PanelSection>
@@ -848,7 +874,7 @@ export function QuickAccessPanel() {
         {showSub && q && !q.isPremium && <PremiumQR linked={!!ps?.linked} startOpen />}
         <PanelSectionRow>
           <Focusable className="qc-tabs" flow-children="horizontal">
-            {([["companion", t("tab.ask")], ["log", t("tab.log")], ["browser", t("tab.guides")]] as const).map(([id, label]) => (
+            {([["talk", t("tab.talk")], ["companion", t("tab.ask")], ["log", t("tab.log")], ["browser", t("tab.guides")]] as const).map(([id, label]) => (
               <DialogButton key={id} className={tab === id ? "qc-tab qc-tab-active" : "qc-tab"} onClick={() => setTab(id)}>
                 {label}
               </DialogButton>
@@ -857,20 +883,16 @@ export function QuickAccessPanel() {
         </PanelSectionRow>
       </PanelSection>
 
-      {tab === "browser" ? (
+      {tab === "talk" ? (
+        talkTab
+      ) : tab === "browser" ? (
         <BrowserTab />
       ) : tab === "log" ? (
         logTab
       ) : (
         <>
           <PanelSection>
-            <PanelSectionRow>
-              <Focusable className="qc-help-row" flow-children="horizontal">
-                <DialogButton className="qc-help-btn" disabled={helping} onClick={() => void helpHere()}>
-                  {helping ? t("help.working") : t("help.button")}
-                </DialogButton>
-              </Focusable>
-            </PanelSectionRow>
+            {/* (Help me here moved to the Talk tab, Dec 1 2026; its note lands here in Ask.) */}
             {recap && recap.key === getChat().gameKey && (
               <PanelSectionRow>
                 <Focusable className="qc-recap" flow-children="vertical">

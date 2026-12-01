@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.26.0
+- **Talk comes first.** The panel opens on Talk: press A and say what you need, and the game's narrator answers out
+  loud while the words appear. It sends when you stop talking; A sends right away, B cancels. The voice keeps going
+  when you close the menu.
+- **Go deeper (X)** turns the last thing you asked into a full answer in Ask, with a screenshot. **Say it again (Y)**
+  repeats the reply.
+- Talk has its own daily count, shown in the top card, and follows you between the Deck, the desktop app and the web
+  app when your account is linked.
+- Switches for Immersive (the game's own narrator), Read aloud, and Listen again (listens for your answer after each
+  reply; off to start). Help me here moved to the Talk tab.
+- New versions now show up within minutes, with a Steam notification you can press to update.
+
 ## 0.25.1
 - Your questions now follow you between the Deck, the desktop app and the web app. With your account linked, every
   answer you get on the Deck is saved to that game on your account, and opening the menu brings in the questions you

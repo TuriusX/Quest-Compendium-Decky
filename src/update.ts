@@ -2,21 +2,54 @@
 // release at startup and every few hours (the backend caches it) and the panel says when a newer version is out.
 // Offline or any problem: nothing is shown.
 import { useEffect, useState } from "react";
+import { toaster } from "@decky/api";
+import { Navigation, QuickAccessTab } from "@decky/ui";
 import { checkUpdate, type UpdateInfo } from "./api";
+import { t } from "./i18n";
 
-const EVERY_MS = 4 * 3600 * 1000;
+// Every 30 minutes, and each time the menu opens (owner, Dec 1 2026: "make sure ... the update notification pops up
+// quickly so people don't miss it like i did and had to go into the settings"). The backend asks GitHub at most every
+// 15 minutes.
+const EVERY_MS = 30 * 60 * 1000;
+const SOON_MS = 5 * 60 * 1000;
 const DISMISSED_KEY = "qc-update-dismissed"; // the version the player said "Not now" to
+const TOASTED_KEY = "qc-update-toasted"; // the version a Steam notification was shown for
+
+let lastCheck = 0;
+
+/** A newer version found: one Steam notification for it (it shows over the game), pressing it opens the menu. */
+function toastOnce(res: UpdateInfo) {
+  if (!res.newer || !res.latest) return;
+  try {
+    if (localStorage.getItem(TOASTED_KEY) === res.latest || localStorage.getItem(DISMISSED_KEY) === res.latest) return;
+    localStorage.setItem(TOASTED_KEY, res.latest);
+  } catch {
+    return;
+  }
+  try {
+    toaster.toast({
+      title: t("update.title", { v: res.latest }),
+      body: t("update.toastBody"),
+      duration: 8000,
+      onClick: () => { try { Navigation.OpenQuickAccessMenu(QuickAccessTab.Decky); } catch { /* the menu opens by hand */ } },
+    });
+  } catch {
+    /* no notifications: the panel still says so */
+  }
+}
 
 let info: UpdateInfo | null = null;
 let timer: number | undefined;
 const listeners = new Set<() => void>();
 
 async function check() {
+  lastCheck = Date.now();
   try {
     const res = await checkUpdate();
     if (res?.ok) {
       info = res;
       listeners.forEach((l) => l());
+      toastOnce(res);
     }
   } catch {
     /* backend not ready or offline: try again next time */
@@ -42,7 +75,12 @@ export async function checkNow(): Promise<{ state: "current" | "newer" | "failed
   }
 }
 
-/** At plugin load: check now and every few hours. */
+/** The menu opened: check again unless that was done in the last few minutes. */
+export function checkSoon(): void {
+  if (Date.now() - lastCheck >= SOON_MS) void check();
+}
+
+/** At plugin load: check now and every 30 minutes. */
 export function startUpdateChecks(): void {
   void check();
   window.clearInterval(timer);

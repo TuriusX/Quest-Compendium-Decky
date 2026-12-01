@@ -48,7 +48,7 @@ GUIDE_INDEX_URL = "https://questcompendium.com/guides/index.json"
 # "Update available": the newest release on GitHub (manually installed plugins don't update by themselves).
 RELEASES_API = "https://api.github.com/repos/TuriusX/Quest-Compendium-Decky/releases/latest"
 INSTALL_URL = "https://github.com/TuriusX/Quest-Compendium-Decky/releases/latest/download/quest-compendium-decky.zip"
-UPDATE_CHECK_S = 3 * 3600  # GitHub allows 60 unauthenticated calls an hour; one every few hours is plenty
+UPDATE_CHECK_S = 15 * 60  # GitHub allows 60 unauthenticated calls an hour; 4 an hour finds a release quickly (owner, Dec 1 2026)
 UPDATE_RETRY_S = 30 * 60  # after a failed check (offline), try again later rather than on every panel open
 GUIDE_INDEX_TIMEOUT_S = 30
 GUIDE_TIMEOUT_S = 45
@@ -1109,7 +1109,137 @@ class Plugin:
         status, data = await self._http("POST", "/api/account/turns", body={"game": req.get("game"), "max": 20}, token=token, timeout_s=SHORT_TIMEOUT_S)
         if status != 200 or not isinstance(data.get("turns"), list):
             return {"ok": False, "turns": []}
-        return {"ok": True, "turns": data["turns"][:40]}
+        talk = data.get("talk") if isinstance(data.get("talk"), list) else []
+        return {"ok": True, "turns": data["turns"][:40], "talk": talk[:40]}
+
+    async def save_talk(self, req: Dict[str, Any]) -> Dict[str, Any]:
+        """Talk messages saved to the game's Talk on the account (/api/account/talk). Linked accounts only."""
+        token = await self._account_token()
+        if not token:
+            return {"ok": False, "guest": True}
+        status, _ = await self._http("POST", "/api/account/talk", body={"game": req.get("game"), "messages": (req.get("messages") or [])[:10]}, token=token)
+        return {"ok": status == 200}
+
+    # ---- Talk (owner, Dec 1 2026: the Deck redesigned around Talk) -----------------------------------------------------
+
+    async def talk(self, req: Dict[str, Any]) -> Dict[str, Any]:
+        """One Talk reply (the server's /api/chat with chat: true, as the desktop's Talk tab), streamed: each piece goes to
+        the panel as a "qc_talk" event ({id, t: "text" | "heard" | "reset", ...}) while it's written. Returns the finished
+        reply: {ok, text, heard, talkLeft} or {ok: False, error, limit}. Its own daily count, never the questions."""
+        rid = str(req.get("id") or "")[:40]
+        text = str(req.get("text") or "").strip()[:MAX_QUESTION_CHARS]
+        audio = req.get("audio")
+        audio = audio if isinstance(audio, str) and audio.startswith("data:audio/") and len(audio) <= MAX_AUDIO_CHARS else None
+        if not text and not audio:
+            return {"ok": False, "error": "Say or type something first."}
+        history: List[Dict[str, str]] = []
+        for turn in (req.get("history") or [])[-6:]:
+            if isinstance(turn, dict) and turn.get("role") in ("user", "assistant") and turn.get("text"):
+                history.append({"role": turn["role"], "text": str(turn["text"])[:MAX_HISTORY_CHARS]})
+        payload: Dict[str, Any] = {
+            "chat": True,
+            "stream": True,
+            "question": text or "Voice message",
+            "history": history,
+            "aiMode": "roleplay" if req.get("immersive") is not False else "standard",
+            "answerModel": "fast",
+            "language": req.get("language") if req.get("language") in AI_LANGUAGES else (self.state["settings"].get("language") or "English"),
+            "markers": False,
+            "isGameRunningLocally": False,
+        }
+        if audio:
+            payload["audioBase64"] = audio
+        self._remember_tz(req.get("timeZone"))
+        if getattr(self, "_tz", ""):
+            payload["timeZone"] = self._tz
+        game = req.get("game")
+        if isinstance(game, dict) and str(game.get("name") or "").strip():
+            name = str(game["name"]).strip()[:200]
+            payload["activeGame"] = {"name": name, **({"appId": str(game["appId"])} if game.get("appId") else {})}
+            payload["tabName"] = name
+        place = req.get("place")
+        if isinstance(place, dict) and str(place.get("name") or "").strip():
+            payload["place"] = {"name": str(place["name"]).strip()[:80], "confirmed": False}
+
+        token, is_guest, notice = await self._bearer()
+        if token is None:
+            return {"ok": False, "error": notice}
+        headers = {"User-Agent": f"QuestCompendiumDeck/{decky.DECKY_PLUGIN_VERSION}", "Authorization": f"Bearer {token}", "Accept": "application/x-ndjson"}
+        if getattr(self, "_tz", ""):
+            headers["x-qc-tz"] = self._tz
+        if self.state.get("device_id"):
+            headers["x-qc-device"] = self.state["device_id"]
+        done: Dict[str, Any] = {}
+        shown = ""
+        try:
+            timeout = aiohttp.ClientTimeout(total=CHAT_TIMEOUT_S)
+            connector = aiohttp.TCPConnector(ssl=self._ssl)
+            async with aiohttp.ClientSession(timeout=timeout, connector=connector) as session:
+                async with session.post(f"{self._api_base()}/api/chat", json=payload, headers=headers) as resp:
+                    if "ndjson" not in (resp.headers.get("Content-Type") or ""):
+                        try:
+                            done = await resp.json(content_type=None)
+                        except Exception:  # noqa: BLE001
+                            done = {"error": f"Unexpected response from the server (HTTP {resp.status})."}
+                        done = {**(done if isinstance(done, dict) else {}), "status": resp.status}
+                    else:
+                        async for raw in resp.content:
+                            try:
+                                line = json.loads(raw.decode("utf-8", "replace").strip() or "null")
+                            except ValueError:
+                                continue
+                            if not isinstance(line, dict):
+                                continue
+                            kind = line.get("t")
+                            if kind == "done":
+                                done = line
+                            elif kind == "text":
+                                if isinstance(line.get("replace"), str):
+                                    shown = line["replace"]
+                                elif isinstance(line.get("add"), str):
+                                    shown += line["add"]
+                                await decky.emit("qc_talk", {"id": rid, "t": "text", "text": shown})
+                            elif kind == "reset":
+                                shown = ""
+                                await decky.emit("qc_talk", {"id": rid, "t": "text", "text": ""})
+                            elif kind == "heard" and isinstance(line.get("text"), str):
+                                await decky.emit("qc_talk", {"id": rid, "t": "heard", "text": line["text"][:500]})
+        except asyncio.TimeoutError:
+            return {"ok": False, "error": "The server took too long to respond."}
+        except aiohttp.ClientError as e:
+            decky.logger.warning(f"Talk network error: {type(e).__name__}: {str(e)[:200]}")
+            return {"ok": False, "error": "Can't reach the Quest Compendium server. Check your connection."}
+        status = _to_int(done.get("status")) or 0
+        reply = str(done.get("text") or shown or "").strip()
+        left = done.get("talkLeft")
+        out: Dict[str, Any] = {"ok": status == 200 and bool(reply), "text": reply, "notice": notice}
+        if isinstance(left, int) and not isinstance(left, bool):
+            out["talkLeft"] = left
+        if isinstance(done.get("heard"), str):
+            out["heard"] = done["heard"][:500]
+        if status == 429 or done.get("talkLimit") is True:
+            out.update(ok=False, limit=True, error=reply or "No Talk replies left today.")
+        elif not out["ok"]:
+            out["error"] = str(done.get("error") or f"Server error ({status}).")[:300]
+        return out
+
+    async def speak(self, req: Dict[str, Any]) -> Dict[str, Any]:
+        """One sentence in a voice (the server's /api/tts, the voices Read aloud uses): the game's narrator when
+        immersive, else the chosen voice. {ok, audio: data URL} for the panel to play."""
+        text = str(req.get("text") or "").strip()[:1200]
+        if not text:
+            return {"ok": False}
+        body: Dict[str, Any] = {"text": text, "voice": str(req.get("voice") or "Puck")[:20], "stream": False}
+        game = str(req.get("game") or "").strip()[:80]
+        if req.get("immersive") is not False and game:
+            body.update(style="immersive", game=game)
+        token, _, _ = await self._bearer()
+        status, data = await self._http("POST", "/api/tts", body=body, token=token, timeout_s=30)
+        b64 = data.get("audioBase64") if status == 200 else None
+        mime = str(data.get("mimeType") or "audio/wav")
+        if not isinstance(b64, str) or not b64 or not mime.startswith("audio/"):
+            return {"ok": False, "error": data.get("error") or f"No voice ({status})."}
+        return {"ok": True, "audio": f"data:{mime};base64,{b64}"}
 
     async def get_recap(self, req: Dict[str, Any]) -> Dict[str, Any]:
         """The recap saved for a game, or None."""
