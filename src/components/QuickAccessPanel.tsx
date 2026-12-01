@@ -13,7 +13,7 @@ import { ask, AskRequest, AnswerModel, getQuota, getState, learnGame, PluginStat
 import { deckMid, mergeShared } from "../accountSync";
 import { TalkTab } from "./TalkTab";
 import { openTyping } from "./TypeModal";
-import { switchTalk, talkFromAccount, useTalk } from "../talk";
+import { clearTalk, switchTalk, talkFromAccount, useTalk } from "../talk";
 import { balancesOf, deviceTimeZone, modelLabel, questionsLine } from "../answerModel";
 import { AnswerMeter } from "./AnswerMeter";
 import { UpdateNotice } from "./UpdateNotice";
@@ -705,12 +705,31 @@ export function QuickAccessPanel() {
   })();
   const talkCtx = { gameKey: chat.gameKey, game: talkGame, place: talkGame ? lastPlace(talkGame.name) : null, language: aiLanguageName(), timeZone: deviceTimeZone() };
   const talkTab = (
+    <>
     <TalkTab
       ctx={talkCtx}
       ready={!!ps}
       canListen={canTalk}
       onDeeper={(question) => { setTab("companion"); void submit(question, { shot: true }); }}
     />
+    {/* The same action bar as Ask's (owner, Dec 1 2026: "add a settings bar to the talk tab as well"). */}
+    <PanelSection>
+      <PanelSectionRow>
+        <Focusable className="qc-actions" flow-children="horizontal">
+          {talkState.msgs.length > 0 && (
+            <DialogButton disabled={talkState.phase === "thinking"} onClick={() => clearTalk()}>
+              <FaPlus size={11} />
+              {t("btn.new")}
+            </DialogButton>
+          )}
+          <DialogButton onClick={() => openPage(SETTINGS_ROUTE)}>
+            <FaCog size={12} />
+            {t("btn.settings")}
+          </DialogButton>
+        </Focusable>
+      </PanelSectionRow>
+    </PanelSection>
+    </>
   );
 
   // ---- The quest log tab ----

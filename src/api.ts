@@ -291,6 +291,8 @@ export type TalkRequest = { id: string; text?: string; audio?: string; history: 
 export type TalkResult = { ok: boolean; text?: string; heard?: string; talkLeft?: number; limit?: boolean; error?: string; notice?: string | null };
 export const talk = callable<[req: TalkRequest], TalkResult>("talk");
 /** One sentence in a voice (the game's narrator when immersive), as a data URL to play. */
+/** The game quieter while Talk listens and speaks (Dec 1 2026): every stream but Steam's own at 30%, then back. */
+export const gameQuiet = callable<[on: boolean], { ok: boolean; error?: string }>("game_quiet");
 export const speak = callable<[req: { text: string; game?: string; immersive?: boolean; voice?: string }], { ok: boolean; audio?: string; error?: string }>("speak");
 /** Drawn answers: the answer drawn on the question's screenshot (the backend keeps it a few minutes), or none. */
 export const drawn = callable<[req: { game: string; question: string; answer: string; shotOnly?: boolean }], { ok: boolean; drawn: DeckDrawn | null }>("drawn");

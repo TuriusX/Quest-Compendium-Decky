@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.2
+- A quieter game while you talk: while Talk listens and the narrator answers, your game drops to 30%, then comes
+  straight back. Switch it off on the Talk tab (Quieter game while you talk).
+- The Talk tab has the same bottom bar as Ask: Settings, and New to start the conversation over.
+
 ## 0.26.1
 - Typing works again: Type instead (Talk) and Type a question (Ask) open their own box, so every letter you tap on
   the touch keyboard lands.

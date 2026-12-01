@@ -22,6 +22,7 @@ import secrets
 import re
 import shutil
 import signal
+import subprocess
 import tempfile
 import uuid
 import ipaddress
@@ -259,6 +260,28 @@ def _clean_env() -> Dict[str, str]:
 def _which(name: str, env: Optional[Dict[str, str]] = None) -> Optional[str]:
     search = ((env or os.environ).get("PATH", "")) + ":/usr/bin:/usr/local/bin:/run/current-system/sw/bin"
     return shutil.which(name, path=search)
+
+
+# The game quieter while Talk listens and speaks (owner, Dec 1 2026: "test the game quieting feature ... both Desktop
+# and Decky"). Every PipeWire stream playing sound (the game, music) goes to QUIET_LEVEL of its own volume, except
+# Steam's own (the narrator plays in Steam's interface), and back exactly where it was. Never longer than QUIET_MAX_S.
+QUIET_LEVEL = 0.3
+QUIET_MAX_S = 120
+QUIET_KEEP = ("steamwebhelper", "steam", "gamescope", "gamescope-wl")
+
+
+def parse_sink_inputs(text: str) -> List[Dict[str, Any]]:
+    """`pactl list sink-inputs` as [{index, volume (the first channel's raw value), binary, name}]."""
+    out: List[Dict[str, Any]] = []
+    for block in re.split(r"(?m)^Sink Input #", text or "")[1:]:
+        idx = _to_int(block.split("\n", 1)[0].strip())
+        vol = re.search(r"(?m)^\s*Volume:\s*[\w-]+:\s*(\d+)\s*/", block)
+        binary = re.search(r'application\.process\.binary = "([^"]*)"', block)
+        name = re.search(r'application\.name = "([^"]*)"', block)
+        if idx is None or not vol:
+            continue
+        out.append({"index": idx, "volume": int(vol.group(1)), "binary": binary.group(1) if binary else "", "name": name.group(1) if name else ""})
+    return out
 
 
 def _to_int(value: Any) -> Optional[int]:
@@ -659,9 +682,15 @@ class Plugin:
         self._ssl, ca_source = _make_ssl_context()
         self._save()
         decky.logger.info(f"Quest Compendium backend ready (CA bundle: {ca_source})")
+        # The game was left quiet (the plugin stopped mid-Talk): every stream back as it was.
+        self._quiet_timer: Optional[asyncio.TimerHandle] = None
+        if self.state.get("quieted"):
+            await self.game_quiet(False)
 
     async def _unload(self):
         decky.logger.info("Quest Compendium unloading")
+        if self.state.get("quieted"):
+            await self.game_quiet(False)
 
     async def _uninstall(self):
         decky.logger.info("Quest Compendium uninstalled")
@@ -1240,6 +1269,62 @@ class Plugin:
         if not isinstance(b64, str) or not b64 or not mime.startswith("audio/"):
             return {"ok": False, "error": data.get("error") or f"No voice ({status})."}
         return {"ok": True, "audio": f"data:{mime};base64,{b64}"}
+
+    # ---- the game quieter while Talk listens and speaks (Dec 1 2026) ----------------------------------------------
+
+    def _pactl(self, *args: str) -> Tuple[int, str]:
+        """Runs pactl (PipeWire's volume tool) as the Deck's user session sees it: (exit code, output)."""
+        env = _clean_env()
+        exe = _which("pactl", env)
+        if not exe:
+            return 127, "pactl not found"
+        try:
+            r = subprocess.run([exe, *args], env=env, capture_output=True, text=True, timeout=5)
+            return r.returncode, (r.stdout or "") + (r.stderr or "")
+        except Exception as e:  # noqa: BLE001
+            return 1, str(e)
+
+    def _quiet_apply(self, on: bool) -> Dict[str, Any]:
+        saved: Dict[str, int] = {str(k): int(v) for k, v in (self.state.get("quieted") or {}).items()}
+        if on:
+            code, text = self._pactl("list", "sink-inputs")
+            if code != 0:
+                return {"ok": False, "error": text.strip()[:200] or "pactl failed"}
+            changed = 0
+            for s in parse_sink_inputs(text):
+                if s["binary"] in QUIET_KEEP or s["name"] in QUIET_KEEP:
+                    continue
+                key = str(s["index"])
+                if key not in saved:  # lowered once, from where it was
+                    saved[key] = s["volume"]
+                if self._pactl("set-sink-input-volume", key, str(max(0, int(saved[key] * QUIET_LEVEL))))[0] == 0:
+                    changed += 1
+            self.state["quieted"] = saved
+            self._save()
+            return {"ok": True, "changed": changed}
+        back = 0
+        for key, vol in saved.items():
+            if self._pactl("set-sink-input-volume", key, str(vol))[0] == 0:
+                back += 1  # (a stream that ended meanwhile is simply gone)
+        self.state["quieted"] = {}
+        self._save()
+        return {"ok": True, "restored": back}
+
+    async def game_quiet(self, on: bool) -> Dict[str, Any]:
+        """The game quieter (on) or back to normal: every stream but Steam's own at 30% of its volume, then back exactly.
+        Never longer than QUIET_MAX_S. Talk calls it as it listens and speaks (src/talk.ts)."""
+        on = on is True
+        timer = getattr(self, "_quiet_timer", None)
+        if timer:
+            timer.cancel()
+            self._quiet_timer = None
+        if on:
+            loop = asyncio.get_running_loop()
+            self._quiet_timer = loop.call_later(QUIET_MAX_S, lambda: asyncio.ensure_future(self.game_quiet(False)))
+        result = await asyncio.get_running_loop().run_in_executor(None, self._quiet_apply, on)
+        if not result.get("ok"):
+            decky.logger.warning(f"Game quiet ({'on' if on else 'off'}) failed: {result.get('error')}")
+        return result
 
     async def get_recap(self, req: Dict[str, Any]) -> Dict[str, Any]:
         """The recap saved for a game, or None."""

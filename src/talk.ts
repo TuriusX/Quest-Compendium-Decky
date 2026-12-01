@@ -4,7 +4,7 @@
 // conversation and the voice live here, not in the panel (which unmounts whenever the menu closes).
 import { addEventListener, removeEventListener } from "@decky/api";
 import { useEffect, useState } from "react";
-import { saveTalk, speak, startRecording, stopRecording, talk as talkCall, voiceState, type GameInfo, type TalkMessage } from "./api";
+import { gameQuiet, saveTalk, speak, startRecording, stopRecording, talk as talkCall, voiceState, type GameInfo, type TalkMessage } from "./api";
 import { mergeTalkMsgs, nextSentences, speakable, type TalkMsg } from "./talkVoice";
 
 export type TalkPhase = "idle" | "listening" | "thinking" | "speaking";
@@ -32,9 +32,30 @@ export interface TalkCtx {
 let state: TalkState = { gameKey: null, msgs: [], phase: "idle", live: null, error: null, left: null };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<TalkState>) => {
+  const was = state.phase;
   state = { ...state, ...patch };
+  if (state.phase !== was) quietFor(state.phase);
   listeners.forEach((l) => l());
 };
+
+// The game quieter while Talk listens, thinks and speaks (Dec 1 2026; main.py game_quiet), back to normal 0.7 s after
+// (listening -> thinking -> speaking stays quiet without a bump). Off with Talk's "Quieter game" switch.
+let quietOn = false;
+let quietTimer: ReturnType<typeof setTimeout> | null = null;
+function quietFor(phase: TalkPhase) {
+  const want = phase !== "idle" && talkPrefs().quiet;
+  if (quietTimer) { clearTimeout(quietTimer); quietTimer = null; }
+  if (want && !quietOn) {
+    quietOn = true;
+    void gameQuiet(true).catch(() => {});
+  } else if (!want && quietOn) {
+    quietTimer = setTimeout(() => {
+      quietTimer = null;
+      quietOn = false;
+      void gameQuiet(false).catch(() => {});
+    }, 700);
+  }
+}
 export const getTalk = (): TalkState => state;
 
 export function useTalk(): TalkState {
@@ -57,10 +78,10 @@ const pref = (key: string, dflt: boolean): boolean => {
     return dflt;
   }
 };
-const PREFS = { immersive: "qc-talk-immersive", read: "qc-talk-read", relisten: "qc-talk-relisten" } as const;
-export type TalkPrefs = { immersive: boolean; read: boolean; relisten: boolean };
-/** Immersive (the game's narrator) and Read aloud are on unless switched off; listening again after a reply is off. */
-export const talkPrefs = (): TalkPrefs => ({ immersive: pref(PREFS.immersive, true), read: pref(PREFS.read, true), relisten: pref(PREFS.relisten, false) });
+const PREFS = { immersive: "qc-talk-immersive", read: "qc-talk-read", relisten: "qc-talk-relisten", quiet: "qc-talk-quiet" } as const;
+export type TalkPrefs = { immersive: boolean; read: boolean; relisten: boolean; quiet: boolean };
+/** Immersive (the game's narrator), Read aloud and Quieter game are on unless switched off; listening again after a reply is off. */
+export const talkPrefs = (): TalkPrefs => ({ immersive: pref(PREFS.immersive, true), read: pref(PREFS.read, true), relisten: pref(PREFS.relisten, false), quiet: pref(PREFS.quiet, true) });
 export function setTalkPref(key: keyof TalkPrefs, on: boolean): void {
   try {
     localStorage.setItem(PREFS[key], on ? "1" : "0");
@@ -68,6 +89,7 @@ export function setTalkPref(key: keyof TalkPrefs, on: boolean): void {
     /* ignore */
   }
   if (key === "read" && !on) stopVoice();
+  if (key === "quiet") quietFor(state.phase);
   listeners.forEach((l) => l());
 }
 

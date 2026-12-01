@@ -120,6 +120,9 @@ export function TalkTab({ ctx, ready, canListen, onDeeper }: {
       <PanelSectionRow>
         <ToggleField label={t("talkt.read")} checked={prefs.read} onChange={(v) => setTalkPref("read", v)} />
       </PanelSectionRow>
+      <PanelSectionRow>
+        <ToggleField label={t("talkt.quiet")} description={t("talkt.quietSub")} checked={prefs.quiet} onChange={(v) => setTalkPref("quiet", v)} />
+      </PanelSectionRow>
       {canListen && (
         <PanelSectionRow>
           <ToggleField label={t("talkt.relisten")} description={t("talkt.relistenSub")} checked={prefs.relisten} onChange={(v) => setTalkPref("relisten", v)} />
