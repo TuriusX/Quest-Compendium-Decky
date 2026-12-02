@@ -27,6 +27,8 @@ export interface TalkCtx {
   place?: string | null;
   language: string;
   timeZone?: string;
+  /** A game is running and screenshots are on: Talk sends one, read when the words are about it (Dec 1 2026). */
+  screen?: boolean;
 }
 
 let state: TalkState = { gameKey: null, msgs: [], phase: "idle", live: null, error: null, left: null };
@@ -285,6 +287,7 @@ export async function send(input: { text?: string; audio?: string }, ctx: TalkCt
       language: ctx.language,
       immersive: p.immersive,
       timeZone: ctx.timeZone,
+      ...(ctx.screen ? { screen: true } : {}),
     });
   } catch {
     r = { ok: false, error: "The Quest Compendium plugin isn't responding. Try again in a moment." };

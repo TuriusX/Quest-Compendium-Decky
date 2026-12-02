@@ -1190,6 +1190,13 @@ class Plugin:
         if isinstance(place, dict) and str(place.get("name") or "").strip():
             payload["place"] = {"name": str(place["name"]).strip()[:80], "confirmed": False}
 
+        # Talk sees the screen while a game runs (owner, Dec 1 2026): a screenshot of the game with the turn, which the
+        # server keeps (talkScreen) and reads when the words are about it. No screenshot, no harm: Talk answers anyway.
+        if req.get("screen") is True and "activeGame" in payload:
+            shot = await self._capture()
+            if shot.get("ok"):
+                payload["imageBase64"] = f"data:{shot['mime']};base64,{shot['b64']}"
+                payload["talkScreen"] = True
         token, is_guest, notice = await self._bearer()
         if token is None:
             return {"ok": False, "error": notice}

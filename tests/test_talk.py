@@ -57,6 +57,17 @@ async def run():
     check("the words reach the panel while they're written", [e.get("t") for e in ev] == ["heard", "text", "text"]
           and ev[-1].get("text") == "In the house south of the inn." and all(e.get("id") == "dk1" for e in ev), ev)
 
+    # Talk sees the screen while a game runs: the screenshot goes with the turn, flagged for the server.
+    async def fake_capture():
+        return {"ok": True, "mime": "image/jpeg", "b64": "AAAA"}
+    p._capture = fake_capture
+    await p.talk({"id": "dk9", "text": "who is this", "game": {"name": "FINAL FANTASY VI", "appId": 1173820}, "history": [], "screen": True})
+    b = seen.get("chat", {})
+    check("with a game running, the screenshot goes with Talk, flagged", b.get("imageBase64") == "data:image/jpeg;base64,AAAA" and b.get("talkScreen") is True, {k: b.get(k) for k in ("imageBase64", "talkScreen")})
+    await p.talk({"id": "dk10", "text": "best relic for sabin", "game": None, "history": [], "screen": True})
+    b = seen.get("chat", {})
+    check("no game: no screenshot", "imageBase64" not in b and "talkScreen" not in b, b)
+
     r = await p.talk({"id": "dk2", "text": "limit", "game": None, "history": []})
     check("out of Talk replies: not ok, the limit and its message", r.get("ok") is False and r.get("limit") is True and "Talk replies" in (r.get("error") or ""), r)
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.3
+- Talk sees your screen: while a game is running, Talk looks at it with each question, so "what is this?" or
+  "how do I beat these guys?" is answered about what's in front of you (with screenshots on in Settings).
+- Premium Talk: 25 replies a day, and the ones you don't use carry over (up to 100).
+
 ## 0.26.2
 - A quieter game while you talk: while Talk listens and the narrator answers, your game drops to 30%, then comes
   straight back. Switch it off on the Talk tab (Quieter game while you talk).

@@ -703,7 +703,9 @@ export function QuickAccessPanel() {
     const name = fallbackGameName(chat.gameKey);
     return name ? { name, appId: 0 } : null;
   })();
-  const talkCtx = { gameKey: chat.gameKey, game: talkGame, place: talkGame ? lastPlace(talkGame.name) : null, language: aiLanguageName(), timeZone: deviceTimeZone() };
+  // Talk sees the screen while a game runs (owner, Dec 1 2026; the server reads it when the words are about it).
+  const talkScreen = !!ps && !!ps.settings.include_screenshot && !!ps.tools.gamescopectl && !!game && !game.ask;
+  const talkCtx = { gameKey: chat.gameKey, game: talkGame, place: talkGame ? lastPlace(talkGame.name) : null, language: aiLanguageName(), timeZone: deviceTimeZone(), screen: talkScreen };
   const talkTab = (
     <>
     <TalkTab
