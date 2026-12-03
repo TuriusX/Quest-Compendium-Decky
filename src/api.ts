@@ -445,3 +445,21 @@ export interface QcAchievementGuide {
   roadmap?: { time?: string; difficulty?: string; playthroughs?: string; missables?: string; steps?: string[]; noReturn?: { point: string; lost: string }[] } | null;
 }
 export const guideAchievements = callable<[key: string, lang?: string], { ok: boolean; guide?: QcAchievementGuide; error?: string }>("guide_achievements");
+
+/** Achievement help for any Steam game (owner, Dec 2 2026; server: achievementHelp.ts). Tips are keyed by the name's key. */
+export type AchHelpTip = { name: string; how: string; missable: boolean; place?: string; slug?: string; labels?: string[] };
+export type AchHelpResult = {
+  ok: boolean;
+  status?: "guide" | "none" | "ready" | "running" | "missing" | "failed";
+  key?: string;
+  guide?: boolean;
+  tips?: Record<string, AchHelpTip>;
+  batches?: number[];
+  list?: { name: string; desc: string; rarity: number | null; icon: string; hidden: boolean }[];
+  /** What's unlocked, from Steam's files on this Deck (null: the game was never played here). */
+  unlocked?: string[] | null;
+  limited?: boolean;
+};
+export const achievementHelp = callable<[appId: number, game: string, name?: string], AchHelpResult>("achievement_help");
+export const achievementFill = callable<[appId: number, game: string, batch: number], AchHelpResult>("achievement_fill");
+export const achievementVideo = callable<[appId: number, game: string, name: string], { ok: boolean; video?: VideoChoice | null; status?: string }>("achievement_video");

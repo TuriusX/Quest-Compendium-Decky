@@ -38,6 +38,7 @@ import { VoteButtons } from "./VoteButtons";
 import { BrowserTab } from "./BrowserTab";
 import { PointChecklist } from "./PointChecklist";
 import { QuestLog } from "./QuestLog";
+import { DeckAchievements } from "./DeckAchievements";
 import { SignInNudge } from "./SignInNudge";
 import { storyPhrase } from "../format";
 import { quickChips, quickLabelKey, type QuickId } from "../quick";
@@ -753,6 +754,10 @@ export function QuickAccessPanel() {
           </DialogButton>
         </Focusable>
       </PanelSectionRow>
+      {/* Achievement help for any Steam game (owner, Dec 2 2026): the list, what's unlocked here, how to get each. */}
+      {game && !game.ask && game.appId > 0 && (
+        <DeckAchievements appId={game.appId} game={game.name} onAsk={(text) => { setTab("companion"); void submit(text); }} />
+      )}
     </PanelSection>
   );
 

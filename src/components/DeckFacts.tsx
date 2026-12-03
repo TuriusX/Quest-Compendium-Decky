@@ -46,10 +46,12 @@ export function DeckFacts({ game, place }: { game: string; place: string | null 
     const show = (r: any) => {
       if (!alive) return;
       setFinding(false);
-      if (!r?.ok || r.status !== "ready" || !r.key) return;
+      // An area with no list of its own yet still shows its achievements (looked up for any game, Dec 2 2026).
+      const achOnly = r?.status !== "ready" && r?.status !== "running" && Array.isArray(r?.achievements) && r.achievements.length > 0;
+      if (!r?.ok || (r.status !== "ready" && !achOnly) || !r.key) return;
       setKey(r.key);
       setSlug(r.slug);
-      setFacts(r);
+      setFacts(achOnly ? { ...r, worth: undefined } : r);
     };
     const run = async (w: WorthTicket | null, tries = 0): Promise<void> => {
       if (!alive) return;

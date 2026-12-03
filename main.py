@@ -659,6 +659,123 @@ def find_emulator_game(proc_root: str = "/proc", home: Optional[str] = None) -> 
     return {"emulator": emu_name, "name": name, "key": hash_key(f"{emu_id}|f:{_loose(file_base)}"), "fromFile": True}
 
 
+# ---- A game's achievements from Steam's own files (achievement help, step 4, owner Dec 2 2026) ----------------------
+# Steam keeps, for every game played on this Deck, appcache/stats/UserGameStatsSchema_<appid>.bin (the achievements)
+# and UserGameStats_<accountid>_<appid>.bin (the player's unlocks), in its binary KeyValues format. Read here so the
+# Deck knows what's unlocked without a public Steam profile; nothing leaves the Deck but the game's id.
+STEAM_ID_BASE = 76561197960265728
+
+
+def parse_binary_kv(buf: bytes) -> Dict[str, Any]:
+    """Binary KeyValues: a type byte, a NUL-ended name, the value; 0x00 opens an object, 0x08 closes it."""
+    pos = 0
+
+    def text() -> str:
+        nonlocal pos
+        end = buf.index(b"\x00", pos)
+        s = buf[pos:end].decode("utf-8", "replace")
+        pos = end + 1
+        return s
+
+    def obj() -> Dict[str, Any]:
+        nonlocal pos
+        out: Dict[str, Any] = {}
+        while pos < len(buf):
+            kind = buf[pos]
+            pos += 1
+            if kind in (0x08, 0x0B):
+                return out
+            key = text()
+            if kind == 0x00:
+                out[key] = obj()
+            elif kind == 0x01:
+                out[key] = text()
+            elif kind in (0x02, 0x04, 0x06):
+                out[key] = struct.unpack_from("<i", buf, pos)[0]
+                pos += 4
+            elif kind == 0x03:
+                out[key] = struct.unpack_from("<f", buf, pos)[0]
+                pos += 4
+            elif kind in (0x07, 0x0A):
+                out[key] = str(struct.unpack_from("<Q" if kind == 0x07 else "<q", buf, pos)[0])
+                pos += 8
+            elif kind == 0x05:
+                end = pos
+                while end + 1 < len(buf) and (buf[end] or buf[end + 1]):
+                    end += 2
+                out[key] = buf[pos:end].decode("utf-16-le", "replace")
+                pos = end + 2
+            else:
+                raise ValueError(f"kv: unknown type {kind}")
+        return out
+
+    return obj()
+
+
+def steam_root(home: Optional[str]) -> Optional[str]:
+    for d in ([os.path.join(home, ".steam", "steam"), os.path.join(home, ".local", "share", "Steam")] if home else []):
+        if os.path.isdir(os.path.join(d, "appcache", "stats")):
+            return d
+    return None
+
+
+def steam_account_id(root: str) -> Optional[str]:
+    """The Steam account last signed in on this Deck (config/loginusers.vdf, "MostRecent")."""
+    try:
+        with open(os.path.join(root, "config", "loginusers.vdf"), encoding="utf-8", errors="replace") as f:
+            vdf = f.read()
+    except OSError:
+        return None
+    users = re.findall(r'"(\d{17})"\s*\{([^}]*)\}', vdf)
+    recent = next((u for u in users if re.search(r'"MostRecent"\s*"1"', u[1], re.I)), None) or (users[0] if len(users) == 1 else None)
+    return str(int(recent[0]) - STEAM_ID_BASE) if recent else None
+
+
+def local_achievements(app_id: int, root: Optional[str]) -> Optional[Dict[str, Any]]:
+    """{"list": [{name, desc, hidden}], "unlocked": [names]} for a game played here, or None."""
+    if not root or not app_id:
+        return None
+    stats = os.path.join(root, "appcache", "stats")
+    try:
+        schema = parse_binary_kv(_read_bytes(os.path.join(stats, f"UserGameStatsSchema_{int(app_id)}.bin")))
+    except (OSError, ValueError, IndexError, struct.error):
+        return None
+    game = schema.get(str(app_id)) or next(iter(schema.values()), {}) or {}
+    mine: Dict[str, Any] = {}
+    account = steam_account_id(root)
+    if account:
+        try:
+            u = parse_binary_kv(_read_bytes(os.path.join(stats, f"UserGameStats_{account}_{int(app_id)}.bin")))
+            mine = u.get("cache") or u.get(str(app_id)) or u
+        except (OSError, ValueError, IndexError, struct.error):
+            pass  # never played on this account: all locked
+
+    def english(v: Any) -> str:
+        if isinstance(v, dict):
+            return str(v.get("english") or v.get("token") or next((x for x in v.values() if isinstance(x, str)), ""))
+        return str(v or "")
+
+    out: List[Dict[str, Any]] = []
+    unlocked: List[str] = []
+    for stat_id, g in (game.get("stats") or {}).items():
+        if not isinstance(g, dict) or not isinstance(g.get("bits"), dict):
+            continue
+        if str(g.get("type")).upper() not in ("ACHIEVEMENTS", "4", "5"):
+            continue
+        have = mine.get(stat_id) if isinstance(mine.get(stat_id), dict) else {}
+        data = (_to_int(have.get("data")) or 0) & 0xFFFFFFFF
+        for bit_id, b in g["bits"].items():
+            if not isinstance(b, dict):
+                continue
+            d = b.get("display") if isinstance(b.get("display"), dict) else {}
+            name = english(d.get("name")) or str(b.get("name") or "")
+            bit = _to_int(b.get("bit")) if b.get("bit") is not None else _to_int(bit_id)
+            out.append({"name": name, "desc": english(d.get("desc")), "hidden": bool(_to_int(d.get("hidden")))})
+            if bit is not None and (data >> bit) & 1:
+                unlocked.append(name)
+    return {"list": out, "unlocked": unlocked} if out else None
+
+
 LEARNED_MAX = 300
 
 
@@ -1441,6 +1558,53 @@ class Plugin:
         if status != 200:
             return {"ok": False}
         return self._worth_result(data)
+
+    # ---- Achievement help for any Steam game (owner, Dec 2 2026; server: achievementHelp.ts) ----
+
+    async def achievement_help(self, app_id: int, game: str, name: str = "") -> Dict[str, Any]:
+        """The game's achievement tips and Steam's list (the server), with what's unlocked on this Deck (Steam's files)."""
+        app = _to_int(app_id) or 0
+        if app <= 0:
+            return {"ok": False}
+        q = {"appId": str(app), "game": str(game or "")[:120], "list": "1"}
+        if name:
+            q["name"] = str(name)[:200]
+        status, data = await self._guide_http(f"/api/achievement-help?{urlencode(q)}")
+        home = None
+        try:
+            home = getattr(decky, "DECKY_USER_HOME", None) or pwd.getpwnam(decky.DECKY_USER).pw_dir
+        except (KeyError, AttributeError, TypeError):
+            pass
+        local = await asyncio.get_running_loop().run_in_executor(None, lambda: local_achievements(app, steam_root(home)))
+        if status != 200 and not local:
+            return {"ok": False}
+        out = data if status == 200 and isinstance(data, dict) else {"status": "missing", "tips": {}, "batches": []}
+        # Steam's public list, else the one on this Deck (a game the server couldn't list).
+        if not (isinstance(out.get("list"), list) and out["list"]) and local:
+            out["list"] = [{"name": a["name"], "desc": a["desc"], "rarity": None, "icon": "", "hidden": a["hidden"]} for a in local["list"]]
+        return {**out, "ok": True, "unlocked": local["unlocked"] if local else None}
+
+    async def achievement_fill(self, app_id: int, game: str, batch: int) -> Dict[str, Any]:
+        """Look up one part (25) of the game's achievements, once for everyone (the server waits for the lookup)."""
+        app, b = _to_int(app_id) or 0, _to_int(batch)
+        if app <= 0 or b is None or b < 0:
+            return {"ok": False}
+        token, _is_guest, _notice = await self._bearer()
+        if token is None:
+            return {"ok": False}
+        status, data = await self._http("POST", "/api/achievement-help/fill", body={"appId": app, "game": str(game or "")[:120], "batch": b}, token=token, timeout_s=150)
+        return {**data, "ok": True} if status == 200 else {"ok": False}
+
+    async def achievement_video(self, app_id: int, game: str, name: str) -> Dict[str, Any]:
+        """One achievement's how-to video ("Watch how"), found once and kept for everyone."""
+        app = _to_int(app_id) or 0
+        if app <= 0 or not name:
+            return {"ok": False}
+        token, _is_guest, _notice = await self._bearer()
+        if token is None:
+            return {"ok": False}
+        status, data = await self._http("POST", "/api/achievement-help/video", body={"appId": app, "game": str(game or "")[:120], "name": str(name)[:200]}, token=token, timeout_s=60)
+        return {"ok": True, "video": data.get("video"), "status": str(data.get("status") or "none")} if status == 200 else {"ok": False}
 
     async def worth_fill(self, ticket: str) -> Dict[str, Any]:
         """Fill an area's list with the ticket Help me here or an answer gave (the server runs it while we wait)."""

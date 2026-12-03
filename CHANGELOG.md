@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.0
+- Achievement help for any Steam game: the Log tab has an Achievements section (the ones you still need first,
+  easiest first). Press one for how to get it and where, then Ask about this or Watch how (a video in the
+  plugin's player). Tips are looked up the first time anyone opens a game, then kept for everyone.
+- What you've unlocked comes from Steam's own files on your Deck, so no public Steam profile is needed.
+- "Achievements here" in the quest log shows for an area even before the rest of its list is ready.
+
 ## 0.26.3
 - Talk sees your screen: while a game is running, Talk looks at it with each question, so "what is this?" or
   "how do I beat these guys?" is answered about what's in front of you (with screenshots on in Settings).
