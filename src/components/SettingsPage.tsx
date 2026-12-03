@@ -5,6 +5,7 @@ import { siteLabel } from "../browser";
 import { LOCALE_OPTIONS, LocaleSetting, setLocaleSetting, useT } from "../i18n";
 import { setChat, useChat } from "../store";
 import { PremiumQR } from "./PremiumQR";
+import { DiscordQR } from "./DiscordQR";
 import { ThemeStyle } from "../theme";
 import { PageHeader } from "./Brand";
 import { DEFAULT_SITES } from "./BrowserTab";
@@ -264,6 +265,8 @@ export function SettingsPage() {
             )}
           </PanelSection>
         )}
+
+        <DiscordQR />
       </div>
     </div>
   );

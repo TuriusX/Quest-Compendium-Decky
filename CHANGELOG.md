@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.28.0
+- Problems or ideas? Settings now has a Join the Discord button: scan its QR code with your phone to tell us what isn't
+  working or what you'd like next. Every message is read, and ideas that fit get built.
+
 ## 0.27.1
 - The Premium screen now says Free is 5 questions a day, matching what free accounts actually get.
 
