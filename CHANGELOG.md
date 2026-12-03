@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.29.1
+- Behind the scenes: Quest Compendium now counts, anonymously, how far new installs get (the menu opened, a game
+  detected, a first question), so the first steps can be made easier. Nothing about you or your games is sent: just a
+  random number made on your Deck and the step.
+
 ## 0.29.0
 - Streaming games: on GeForce NOW, Xbox Cloud Gaming, Moonlight, Chiaki and other streaming apps, Quest Compendium now
   works out which game you're actually playing from the screen, so your questions, guide and conversation are for that

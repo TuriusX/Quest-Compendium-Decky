@@ -779,11 +779,43 @@ def local_achievements(app_id: int, root: Optional[str]) -> Optional[Dict[str, A
 LEARNED_MAX = 300
 
 
+
+# ---- from install to first question (Dec 3 2026) ---------------------------------------------
+# Each install keeps a random id and sends each step once, anonymously (the server's /api/funnel): the panel opened,
+# signed in, a game detected, the first question (Ask or Talk), the panel opened again on a later day. Nothing about
+# the player is sent: the random id, the step, "deck" and the plugin's version. A linked account's token goes with it
+# only so the owner's and test installs are left out of the counts.
+FUNNEL_STEPS = ("open", "signin", "game", "question", "returned")
+
+
+def funnel_init(state: Dict[str, Any], had_state: bool, today: str) -> Dict[str, Any]:
+    """The install's funnel record, made once (installs from before this existed say so)."""
+    f = state.get("funnel")
+    if not isinstance(f, dict) or not f.get("id") or not f.get("first"):
+        f = {"id": str(uuid.uuid4()), "first": today, "existing": bool(had_state), "steps": {}}
+        state["funnel"] = f
+    f.setdefault("steps", {})
+    return f
+
+
+def funnel_on_open(f: Dict[str, Any], today: str) -> List[str]:
+    """The steps the panel opening sends: open the first time, returned on a later day (once each)."""
+    out = []
+    if not f["steps"].get("open"):
+        out.append("open")
+    if not f["steps"].get("returned") and str(f.get("first") or today) < today:
+        out.append("returned")
+    return out
+
+
 class Plugin:
     # ---- lifecycle ---------------------------------------------------------------------------
 
     async def _main(self):
         self.state: Dict[str, Any] = _read_json(SETTINGS_PATH)
+        had_state = bool(self.state.get("guest_id") or self.state.get("auth"))
+        funnel_init(self.state, had_state, time.strftime("%Y-%m-%d"))
+        self._funnel_sending: set = set()
         self.state.setdefault("settings", {})
         for key, value in DEFAULT_SETTINGS.items():
             self.state["settings"].setdefault(key, value)
@@ -819,6 +851,46 @@ class Plugin:
             _write_json_private(SETTINGS_PATH, self.state)
         except OSError as e:
             decky.logger.error(f"Could not save settings: {e}")
+
+    async def funnel_step(self, step: str) -> bool:
+        """Count a step for this install, once ever (later calls do nothing). Never raises."""
+        try:
+            f = self.state.get("funnel") or {}
+            if step not in FUNNEL_STEPS or not f.get("id") or f["steps"].get(step) or step in self._funnel_sending:
+                return False
+            self._funnel_sending.add(step)
+            try:
+                auth = self.state.get("auth")
+                token = auth.get("idToken") if isinstance(auth, dict) else None
+                status, _ = await self._http("POST", "/api/funnel", token=token, body={
+                    "id": f["id"], "step": step, "app": "deck", "v": str(decky.DECKY_PLUGIN_VERSION or "")[:20],
+                    "first": f["first"], "existing": bool(f.get("existing")),
+                })
+                if status == 200:
+                    f["steps"][step] = int(time.time() * 1000)
+                    self._save()
+                    return True
+                return False
+            finally:
+                self._funnel_sending.discard(step)
+        except Exception as e:  # counting must never get in the way
+            decky.logger.info(f"funnel {step}: {type(e).__name__}")
+            return False
+
+    async def funnel_opened(self) -> bool:
+        """The Quick Access panel opened: the open and returned steps."""
+        f = self.state.get("funnel") or {}
+        if not f.get("id"):
+            return False
+        for step in funnel_on_open(f, time.strftime("%Y-%m-%d")):
+            await self.funnel_step(step)
+        return True
+
+    def _funnel_soon(self, step: str) -> None:
+        try:
+            asyncio.get_running_loop().create_task(self.funnel_step(step))
+        except Exception:
+            pass
 
     def _api_base(self) -> str:
         override = str(self.state["settings"].get("api_base") or "").strip().rstrip("/")
@@ -1294,6 +1366,8 @@ class Plugin:
         rid = str(req.get("id") or "")[:40]
         text = str(req.get("text") or "").strip()[:MAX_QUESTION_CHARS]
         audio = req.get("audio")
+        if text or audio:
+            self._funnel_soon("question")
         audio = audio if isinstance(audio, str) and audio.startswith("data:audio/") and len(audio) <= MAX_AUDIO_CHARS else None
         if not text and not audio:
             return {"ok": False, "error": "Say or type something first."}
@@ -1654,6 +1728,7 @@ class Plugin:
     async def ask(self, req: Dict[str, Any]) -> Dict[str, Any]:
         if self._ask_lock.locked():
             return {"ok": False, "error": "Still working on your last question."}
+        self._funnel_soon("question")
         async with self._ask_lock:
             return await self._ask_locked(req)
 
@@ -1865,6 +1940,7 @@ class Plugin:
             self.state["relink_needed"] = False
             self.pending_link = None
             self._save()
+            self._funnel_soon("signin")
             return {"status": "linked", "email": data.get("email")}
         if status == 200 and data.get("status") == "pending":
             return {"status": "pending"}

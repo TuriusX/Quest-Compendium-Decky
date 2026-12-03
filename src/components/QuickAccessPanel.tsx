@@ -9,7 +9,7 @@ import {
 import { offerWorth } from "../worthBus";
 import { useEffect, useRef, useState } from "react";
 import { FaCog, FaComments, FaPlus } from "react-icons/fa";
-import { ask, AskRequest, AnswerModel, getQuota, getState, learnGame, PluginState, Turn, visual, drawn, getRecap, saveRecap, saveTurn, accountTurns } from "../api";
+import { ask, AskRequest, AnswerModel, getQuota, getState, learnGame, PluginState, Turn, visual, drawn, getRecap, saveRecap, saveTurn, accountTurns, funnelOpened, funnelStep } from "../api";
 import { deckMid, mergeShared } from "../accountSync";
 import { TalkTab } from "./TalkTab";
 import { openTyping } from "./TypeModal";
@@ -112,6 +112,9 @@ export function QuickAccessPanel() {
   const browser = useBrowser();
   // A new version is looked for each time the menu opens (at most every 5 minutes), so its notice shows quickly.
   useEffect(() => { if (qamVisible) checkSoon(); }, [qamVisible]);
+  // From install to first question (main.py funnel_step): the panel opened, a game detected; never in the way.
+  useEffect(() => { if (qamVisible) funnelOpened().catch(() => {}); }, [qamVisible]);
+  useEffect(() => { if (game) funnelStep("game").catch(() => {}); }, [game?.name]);
   const [ps, setPs] = useState<PluginState | null>(null);
   // Asking, Help me here and a new answer bring the answer area into view (it's above the question box).
   const answerTop = useRef<HTMLDivElement>(null);

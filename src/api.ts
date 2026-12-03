@@ -268,6 +268,9 @@ export interface UpdateInfo {
 }
 export const checkUpdate = callable<[force?: boolean], UpdateInfo>("check_update");
 export const ask = callable<[req: AskRequest], AskResult>("ask");
+// From install to first question (Dec 3 2026): anonymous steps, once each (main.py funnel_step).
+export const funnelOpened = callable<[], boolean>("funnel_opened");
+export const funnelStep = callable<[step: "game"], boolean>("funnel_step");
 /** The precision pass (main.py check_markers): which marked things the close-ups really show, and exactly where. */
 export const checkMarkers = callable<
   [req: { crops: { image: string; label: string; where?: string; category?: string; guide?: boolean }[]; game?: string }],
