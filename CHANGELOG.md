@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.27.1
+- The Premium screen now says Free is 5 questions a day, matching what free accounts actually get.
+
 ## 0.27.0
 - Achievement help for any Steam game: the Log tab has an Achievements section (the ones you still need first,
   easiest first). Press one for how to get it and where, then Ask about this or Watch how (a video in the
