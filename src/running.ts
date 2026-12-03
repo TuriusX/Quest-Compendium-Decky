@@ -8,6 +8,31 @@ export interface RunningGame {
   key: string;
   /** "Which game is this?": an emulator's file with no name yet (its hashed key, remembered once answered). */
   ask?: { key: string; emulator: string };
+  /** A streaming app (GeForce NOW and the like): its service, while the game in it is looked up from the screen. */
+  stream?: { service: string };
+}
+
+/**
+ * Streaming apps are where a game runs, not the game (owner, Dec 3 2026: a player's questions on GeForce NOW went to a
+ * "NVIDIA GeForce NOW" conversation). The game in them is named from a screenshot (main.py stream_game).
+ */
+const STREAMING: { name: string; re: RegExp }[] = [
+  { name: "GeForce NOW", re: /^(?:nvidia\s*)?geforce\s*now(?:\s*\(beta\))?$/i },
+  { name: "Xbox Cloud Gaming", re: /^(?:microsoft\s*)?xbox\s*cloud\s*gaming(?:\s*\(beta\))?$|^xcloud$|^better\s*xcloud$/i },
+  { name: "Boosteroid", re: /^boosteroid(?:\s*cloud\s*gaming)?$/i },
+  { name: "Amazon Luna", re: /^(?:amazon\s*)?luna$/i },
+  { name: "Moonlight", re: /^moonlight(?:[\s-]*(?:qt|game\s*streaming))?$/i },
+  { name: "Steam Link", re: /^steam\s*link$/i },
+  { name: "Chiaki", re: /^chiaki(?:[\s-]*(?:ng|4deck))?$/i },
+  { name: "PlayStation Remote Play", re: /^(?:ps|playstation)\s*remote\s*play$|^ps\s*portal$/i },
+  { name: "Greenlight", re: /^greenlight$/i },
+  { name: "Shadow", re: /^shadow(?:\s*pc)?$/i },
+];
+
+/** The streaming service a shortcut is, or null. */
+export function streamingService(name: string): string | null {
+  const n = String(name || "").replace(/[®™]/g, "").trim();
+  return (n && STREAMING.find((s) => s.re.test(n))?.name) || null;
 }
 
 /** Shortcut names that are a program, not a game: with nothing loaded, nothing's being played yet. */
@@ -55,8 +80,16 @@ export function cleanShortcutName(s: string): string {
 export function runningFrom(
   steam: { name: string; appId: number; shortcut: boolean } | null,
   emu: { emulator?: string; name?: string | null; key?: string; ask?: boolean; notGame?: boolean } | null,
+  streamed: string | null = null,
 ): RunningGame | null {
   if (!steam) return null;
+  // A streaming app: the game seen on its screen once known; until then its own conversation, marked as a stream.
+  const service = streamingService(steam.name);
+  if (service) {
+    return streamed
+      ? { name: streamed, appId: 0, key: `name:${loose(streamed)}`, stream: { service } }
+      : { name: service, appId: 0, key: `stream:${loose(service)}`, stream: { service } };
+  }
   if (!steam.shortcut) return steam.name ? { name: steam.name, appId: steam.appId, key: `steam:${steam.appId}` } : null;
   if (emu?.key) {
     if (emu.notGame) return null;

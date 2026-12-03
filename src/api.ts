@@ -330,6 +330,8 @@ export const testScreenshot = callable<[], ScreenshotTest>("test_screenshot");
 export const emulatorGame = callable<[], { emulator?: string; name?: string | null; key?: string; ask?: boolean; notGame?: boolean }>("emulator_game");
 /** "Which game is this?" answered for an emulator's file ("" = not a game), remembered on this Deck. */
 export const learnGame = callable<[key: string, name: string], boolean>("learn_game");
+/** The game on a streaming app's screen (GeForce NOW and the like), named by the server from a screenshot. */
+export const streamGame = callable<[service: string], { game: string | null; limited?: boolean; error?: string }>("stream_game");
 /** Report an AI answer for review (Microsoft Store / Steam policy on generated content). */
 /** Hold to talk: record from the Deck's microphone (pw-record), then stop and get it back as a data URL. */
 export const startRecording = callable<[auto?: boolean], { ok: boolean; error?: string }>("start_recording");

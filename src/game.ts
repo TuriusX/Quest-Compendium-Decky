@@ -1,13 +1,15 @@
 import { Router } from "@decky/ui";
 import { useEffect, useState } from "react";
-import { emulatorGame } from "./api";
-import { runningFrom, type RunningGame } from "./running";
+import { emulatorGame, streamGame } from "./api";
+import { runningFrom, streamingService, type RunningGame } from "./running";
 
 export type { RunningGame };
 
 /**
  * What's running in Gaming Mode (owner, Oct 30 2026: detection beyond Steam's own games, as the desktop app does it):
  *   - a Steam game: its name and app
+ *   - a streaming app (GeForce NOW and the like, owner Dec 3 2026): the game on its screen, named by the server from a
+ *     screenshot (main.py stream_game) every minute until it can, then every 5 minutes in case another game started
  *   - a non-Steam shortcut: an emulator's game (main.py find_emulator_game: the file it loaded, or RetroArch's content
  *     history; "Which game is this?" once for a file with no name), else the shortcut's own name (src/running.ts)
  * Only the game's name goes anywhere; the files stay on the Deck. Emulated, modded and unofficial copies are games like
@@ -33,6 +35,11 @@ let emuAnswer: Parameters<typeof runningFrom>[1] = null;
 let emuFor = "";
 let emuAt = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
+// The streaming app's game: for which app, its name once seen, when last looked, and whether a look is under way.
+let streamFor = "";
+let streamName: string | null = null;
+let streamAt = 0;
+let streamBusy = false;
 const listeners = new Set<(g: RunningGame | null) => void>();
 
 const same = (a: RunningGame | null, b: RunningGame | null) => a?.key === b?.key && a?.name === b?.name && !!a?.ask === !!b?.ask;
@@ -53,7 +60,34 @@ async function poll(): Promise<void> {
     emuFor = "";
     emuAnswer = null;
   }
-  const next = runningFrom(steam, emuAnswer);
+  const service = steam ? streamingService(steam.name) : null;
+  if (service) {
+    if (streamFor !== sk) {
+      streamFor = sk;
+      streamName = null;
+      streamAt = 0;
+    }
+    const wait = streamAt === 0 ? 0 : streamName ? 5 * 60_000 : 60_000;
+    if (!streamBusy && Date.now() - streamAt >= wait) {
+      streamBusy = true;
+      streamAt = Date.now();
+      const asked = sk;
+      streamGame(service)
+        .then((r) => {
+          if (streamFor !== asked) return;
+          if (r?.game) streamName = r.game;
+          if (r?.limited) streamAt = Number.MAX_SAFE_INTEGER / 2; // the day's looks are used: no more today
+        })
+        .catch(() => {})
+        .finally(() => {
+          streamBusy = false;
+        });
+    }
+  } else {
+    streamFor = "";
+    streamName = null;
+  }
+  const next = runningFrom(steam, emuAnswer, streamName);
   if (!same(current, next)) {
     current = next;
     if (next && !next.ask && next.name) rememberGame(next.key, next.name);

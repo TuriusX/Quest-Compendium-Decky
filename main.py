@@ -1110,6 +1110,25 @@ class Plugin:
             return {**found, "name": said or None, "ask": False, "notGame": not said, "learned": True}
         return {**found, "ask": not found["name"]}
 
+    async def stream_game(self, service: str) -> Dict[str, Any]:
+        """The game on a streaming app's screen (owner, Dec 3 2026: GeForce NOW on the Deck was taken for the game): a
+        screenshot of the game plane, named by the server (streamingApps.ts). {game} or {game: None} (a library or menu)."""
+        token, _is_guest, _notice = await self._bearer()
+        if token is None:
+            return {"game": None, "error": "signin"}
+        shot = await self._capture()
+        if not shot.get("ok"):
+            return {"game": None, "error": shot.get("error") or "screenshot"}
+        status, data = await self._http(
+            "POST", "/api/stream-game",
+            body={"service": str(service or "")[:60], "imageBase64": f"data:{shot['mime']};base64,{shot['b64']}"},
+            token=token, timeout_s=30,
+        )
+        if status != 200 or not isinstance(data, dict):
+            return {"game": None, "error": "server"}
+        game = str(data.get("game") or "").strip()[:120]
+        return {"game": game or None, "limited": data.get("limited") is True}
+
     async def learn_game(self, key: str, name: Optional[str]) -> bool:
         """The player's answer to "Which game is this?" for a file (a hashed key), remembered on this Deck; "" = not a
         game. The newest answers are kept."""

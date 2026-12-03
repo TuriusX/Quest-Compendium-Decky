@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.29.0
+- Streaming games: on GeForce NOW, Xbox Cloud Gaming, Moonlight, Chiaki and other streaming apps, Quest Compendium now
+  works out which game you're actually playing from the screen, so your questions, guide and conversation are for that
+  game instead of the streaming app.
+
 ## 0.28.0
 - Problems or ideas? Settings now has a Join the Discord button: scan its QR code with your phone to tell us what isn't
   working or what you'd like next. Every message is read, and ideas that fit get built.

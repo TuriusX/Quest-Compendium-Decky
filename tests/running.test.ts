@@ -1,6 +1,6 @@
 // Run: npx tsx tests/running.test.ts
 import assert from "node:assert/strict";
-import { cleanShortcutName, followGame, gameFromFileName, runningFrom, swapConversation } from "../src/running";
+import { cleanShortcutName, followGame, gameFromFileName, runningFrom, streamingService, swapConversation } from "../src/running";
 
 let passed = 0;
 function test(name: string, fn: () => void) {
@@ -46,6 +46,16 @@ test("a shortcut named after its file: the game's name from it, or no game when 
   assert.equal(gameFromFileName("12.6.11.appimage"), null);
   assert.equal(gameFromFileName("Hollow Knight"), "Hollow Knight");
   assert.deepEqual(runningFrom(shortcut("Celeste-linux-x64.AppImage"), null), { name: "Celeste", appId: 0, key: "name:celeste" });
+});
+
+test("streaming apps: the game on their screen, never the app (Dec 3 2026)", () => {
+  assert.equal(streamingService("NVIDIA GeForce NOW"), "GeForce NOW");
+  assert.equal(streamingService("Xbox Cloud Gaming (Beta)"), "Xbox Cloud Gaming");
+  assert.equal(streamingService("Moonlight"), "Moonlight");
+  assert.equal(streamingService("Shadow of the Tomb Raider"), null);
+  assert.equal(streamingService("Luna Abyss"), null);
+  assert.deepEqual(runningFrom(shortcut("NVIDIA GeForce NOW"), null), { name: "GeForce NOW", appId: 0, key: "stream:geforcenow", stream: { service: "GeForce NOW" } }, "not seen yet");
+  assert.deepEqual(runningFrom(shortcut("NVIDIA GeForce NOW"), null, "The Thing: Remastered"), { name: "The Thing: Remastered", appId: 0, key: "name:thethingremastered", stream: { service: "GeForce NOW" } });
 });
 
 test("following the game: switch to it, stay (with Switch) when switching is off and there are questions", () => {
