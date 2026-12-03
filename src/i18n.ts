@@ -339,7 +339,7 @@ const en: Dict = {
   "premium.sameAccount": "Sign in there with the same account you linked here. Premium shows up on your Deck by itself.",
   "premium.linkFirst": "Link your account on this Deck first (Settings), so Premium works here too.",
   "premium.plan": "Your plan",
-  "premium.free": "Free: 7 questions a day",
+  "premium.free": "Free: 5 questions a day",
   "conv.open": "Open full conversation",
   "conv.new": "New conversation",
   "game.switched": "Switched to {game}",
