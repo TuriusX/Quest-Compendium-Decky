@@ -40,6 +40,7 @@ import { PointChecklist } from "./PointChecklist";
 import { QuestLog } from "./QuestLog";
 import { DeckAchievements } from "./DeckAchievements";
 import { SignInNudge } from "./SignInNudge";
+import { LinkView } from "./LinkView";
 import { storyPhrase } from "../format";
 import { quickChips, quickLabelKey, type QuickId } from "../quick";
 import { PremiumQR, TrialEndsNote } from "./PremiumQR";
@@ -125,6 +126,8 @@ export function QuickAccessPanel() {
   // Subscribe (owner, Nov 15 2026): on its own row under the strip, so the game's name keeps its room; it opens the
   // Premium QR code right under it.
   const [showSub, setShowSub] = useState(false);
+  // Sign up / Sign in pressed: the "Link with your phone" QR code under it.
+  const [showLink, setShowLink] = useState(false);
   // The rest of the quick questions, opened by More... in their row (Nov 24 2026, Deck audit).
   const [moreOpen, setMoreOpen] = useState(false);
   // The question being worked on: whether a screenshot went with it, and which model answers (the working state).
@@ -770,6 +773,27 @@ export function QuickAccessPanel() {
 
       <PanelSection>
         {header}
+        {/* Front and center (owner, Dec 4 2026: "Guests need front and center on all apps a button to sign up and sign in
+            and people who have signed in and not subscribed need a subscribe button"): right under the game's name. */}
+        {ps && !ps.linked ? (
+          <PanelSectionRow>
+            <DialogButton className="qc-cta" onClick={() => setShowLink((v) => !v)} aria-expanded={showLink}>{t("signin.both")}</DialogButton>
+          </PanelSectionRow>
+        ) : ps?.linked && q && !q.isPremium ? (
+          <PanelSectionRow>
+            <DialogButton className="qc-cta" onClick={() => setShowSub((v) => !v)} aria-expanded={showSub}>✦ {t("premium.subscribe")}</DialogButton>
+          </PanelSectionRow>
+        ) : null}
+        {showLink && ps && !ps.linked && (
+          <LinkView
+            autoStart
+            onLinked={async () => {
+              await refreshState();
+              await refreshQuota();
+              setShowLink(false);
+            }}
+          />
+        )}
         {switchedTo && (
           <PanelSectionRow>
             <div className="qc-game-note" role="status">✓ {t("game.switched", { game: switchedTo })}</div>

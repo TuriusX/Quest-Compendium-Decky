@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.29.2
+- Sign up / Sign in is now always at the top when you're a guest, and Subscribe when you're signed in without Premium.
+
 ## 0.29.1
 - Behind the scenes: Quest Compendium now counts, anonymously, how far new installs get (the menu opened, a game
   detected, a first question), so the first steps can be made easier. Nothing about you or your games is sent: just a

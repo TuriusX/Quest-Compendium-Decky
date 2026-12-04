@@ -391,6 +391,9 @@ const CSS = `
 .qc-head > .qc-chip-btn.qc-chip-gold { border-color: rgba(232,184,74,.6) !important; color: #f3d27a !important; }
 .qc-head > .qc-chip-btn.qc-chip-out { border-color: rgba(251,191,36,.6) !important; color: #fcd34d !important; }
 .qc-chip-caret { font-size: 9px; opacity: .8; }
+/* Sign up / Sign in (guests) and Subscribe (signed in, not Premium) under the game's name (owner, Dec 4 2026: front and center). */
+.qc-cta { width: 100% !important; min-height: 34px !important; padding: 6px 10px !important; border-radius: 8px !important; background: ${PURPLE} !important; color: #120d1f !important; font-weight: 800 !important; font-size: 13px !important; box-shadow: 0 0 10px rgba(168,127,251,.35); }
+.qc-cta.gpfocus, .qc-cta:focus-visible { outline: 2px solid #fff !important; outline-offset: 2px; }
 .qc-chip-card { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; gap: 4px; }
 .qc-answer-kind-end { margin: 6px 0 0; }
 /* More... at the end of the quick questions; the rest open in rows of two under it. */
