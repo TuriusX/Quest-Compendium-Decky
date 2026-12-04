@@ -17,6 +17,8 @@ def check(name, cond, detail=""):
 async def chat(req):
     body = await req.json()
     seen["chat"] = body
+    if body.get("question") == "tell me more":
+        return web.json_response({"text": "", "deeper": "Where is the Elixir in Final Fantasy VI and how do I get it?", "talkLeft": 10})
     if body.get("question") == "limit":
         return web.json_response({"text": "You've used today's 12 Talk replies.", "talkLimit": True, "talkLeft": 0}, status=429)
     resp = web.StreamResponse(headers={"Content-Type": "application/x-ndjson; charset=utf-8"})
@@ -50,7 +52,7 @@ async def run():
     b = seen.get("chat", {})
     check("Talk asks the server as the desktop's Talk does", b.get("chat") is True and b.get("stream") is True and b.get("aiMode") == "roleplay"
           and b.get("answerModel") == "fast" and b.get("audioBase64", "").startswith("data:audio/") and b.get("activeGame", {}).get("name") == "FINAL FANTASY VI"
-          and len(b.get("history", [])) == 2 and b.get("markers") is False, b)
+          and len(b.get("history", [])) == 2 and b.get("markers") is False and b.get("deeperOk") is True, b)
     check("the finished reply, what was heard and the Talk count come back", r.get("ok") and r.get("text") == "In the house south of the inn."
           and r.get("heard") == "where is the elixir" and r.get("talkLeft") == 11, r)
     ev = [e[1] for e in decky.emitted if e[0] == "qc_talk"]
@@ -67,6 +69,10 @@ async def run():
     await p.talk({"id": "dk10", "text": "best relic for sabin", "game": None, "history": [], "screen": True})
     b = seen.get("chat", {})
     check("no game: no screenshot", "imageBase64" not in b and "talkScreen" not in b, b)
+
+    r = await p.talk({"id": "dk4", "text": "tell me more", "game": None, "history": []})
+    check("\"tell me more\" comes back as the question for a full answer, with no words", r.get("ok") is True and r.get("text") == ""
+          and r.get("deeper") == "Where is the Elixir in Final Fantasy VI and how do I get it?" and r.get("talkLeft") == 10, r)
 
     r = await p.talk({"id": "dk2", "text": "limit", "game": None, "history": []})
     check("out of Talk replies: not ok, the limit and its message", r.get("ok") is False and r.get("limit") is True and "Talk replies" in (r.get("error") or ""), r)

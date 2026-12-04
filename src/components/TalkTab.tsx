@@ -1,13 +1,13 @@
 // The Talk tab (owner, Dec 1 2026: "redesign the decky app around talk first"; design page
 // https://claude.ai/artifact/2nWSfTxgRTTT2sd3Xqkm36): what the panel opens on. A to talk (it sends when you stop
 // talking; A again sends now, B cancels), the reply written and read by the game's narrator, X Go deeper (a full answer
-// in Ask), Y Say it again. Two quick questions and Type instead (a dialog: owner, Dec 1 2026) sit under it. (Help me
+// in Ask, also the big button under the reply, or say "tell me more"), Y Say it again. Two quick questions and Type instead (a dialog: owner, Dec 1 2026) sit under it. (Help me
 // here was taken out on Dec 1 2026, owner: "It is not needed anymore in these apps.")
 import { DialogButton, Focusable, PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
-import { FaMicrophone } from "react-icons/fa";
+import { FaChevronRight, FaKeyboard, FaMicrophone, FaRegCommentDots, FaSearchPlus } from "react-icons/fa";
 import { useT } from "../i18n";
 import { openTyping } from "./TypeModal";
-import { cancelListening, lastExchange, listen, sayAgain, send, setTalkPref, stopVoice, talkPrefs, useTalk, type TalkCtx } from "../talk";
+import { DEEPER_NOTE, cancelListening, lastExchange, listen, sayAgain, send, setTalkPref, stopVoice, talkPrefs, useTalk, type TalkCtx } from "../talk";
 
 export function TalkTab({ ctx, ready, canListen, onDeeper }: {
   ctx: TalkCtx;
@@ -22,6 +22,8 @@ export function TalkTab({ ctx, ready, canListen, onDeeper }: {
   const prefs = talkPrefs();
   const last = lastExchange();
   const busy = s.phase === "thinking";
+  // The last reply already went deeper (the player said "tell me more"): no button under its note.
+  const wentDeeper = s.msgs[s.msgs.length - 1]?.text === DEEPER_NOTE;
   const deeper = () => {
     const ex = lastExchange();
     if (ex && !busy) onDeeper(ex.q);
@@ -73,7 +75,7 @@ export function TalkTab({ ctx, ready, canListen, onDeeper }: {
               {shown.map((m) => (
                 <div key={m.id} className={m.role === "user" ? "qc-talk-you" : "qc-talk-ai"}>
                   {m.role === "assistant" && <div className="qc-talk-who">{prefs.immersive ? t("talkt.narrator") : t("talkt.reply")}</div>}
-                  {m.text}
+                  {m.text === DEEPER_NOTE ? t("talkt.deeperNote") : m.text}
                 </div>
               ))}
               {s.live && (
@@ -89,29 +91,41 @@ export function TalkTab({ ctx, ready, canListen, onDeeper }: {
           )}
           {s.error && <div className="qc-note qc-err">{s.error}</div>}
 
-          {last && !busy && (
-            <Focusable className="qc-presets" flow-children="horizontal">
-              <DialogButton onClick={deeper}>{t("talkt.deeper")}</DialogButton>
+          {/* Go deeper, front and center under the reply (owner, Dec 4 2026: "a prominent go deeper button in especially
+              the decky app ... I see the talk and go deeper actions a core part of the app"); saying "tell me more" does
+              the same (talk.ts send, chatMode.ts DEEPER_RULE). Say it again / Stop sit under it, smaller. */}
+          {last && !busy && !wentDeeper && (
+            <>
+              <DialogButton className="qc-deeper-btn" onClick={deeper}>
+                <span className="qc-deeper-main"><FaSearchPlus aria-hidden="true" /> {t("talkt.deeper")} <span className="qc-deeper-key">X</span></span>
+                <span className="qc-deeper-sub">{t("talkt.deeperSub")}</span>
+              </DialogButton>
+              {canListen && <div className="qc-deeper-hint">{t("talkt.sayMore")}</div>}
               {s.phase === "speaking" ? (
-                <DialogButton onClick={() => stopVoice()}>{t("talkt.stop")}</DialogButton>
+                <DialogButton className="qc-small-btn" onClick={() => stopVoice()}>{t("talkt.stop")}</DialogButton>
               ) : prefs.read ? (
-                <DialogButton onClick={again}>{t("talkt.again")}</DialogButton>
+                <DialogButton className="qc-small-btn" onClick={again}>{t("talkt.again")}</DialogButton>
               ) : null}
-            </Focusable>
+            </>
           )}
         </Focusable>
       </PanelSectionRow>
 
+      {/* The same calm suggestion rows as Ask's (owner, Dec 4 2026). */}
       <PanelSectionRow>
-        <Focusable className="qc-presets" flow-children="horizontal">
-          <DialogButton disabled={!ready || busy} onClick={() => void send({ text: t("talkt.qNow") }, ctx)}>{t("talkt.qNow")}</DialogButton>
-          <DialogButton disabled={!ready || busy} onClick={() => void send({ text: t("talkt.qMiss") }, ctx)}>{t("talkt.qMiss")}</DialogButton>
+        <Focusable className="qc-suggest" flow-children="vertical">
+          {[t("talkt.qNow"), t("talkt.qMiss")].map((q) => (
+            <DialogButton key={q} className="qc-sug" disabled={!ready || busy} onClick={() => void send({ text: q }, ctx)}>
+              <FaRegCommentDots className="qc-sug-icon" aria-hidden="true" />
+              <span className="qc-sug-text">{q}</span>
+              <FaChevronRight className="qc-sug-go" aria-hidden="true" />
+            </DialogButton>
+          ))}
+          <DialogButton className="qc-sug qc-sug-type" disabled={!ready || busy} onClick={() => openTyping({ title: t("talkt.typeTitle"), label: t("talkt.type"), sendLabel: t("talkt.send"), onSend: (text) => void send({ text }, ctx) })}>
+            <FaKeyboard className="qc-sug-icon" aria-hidden="true" />
+            <span className="qc-sug-text">{t("talkt.typeBtn")}</span>
+          </DialogButton>
         </Focusable>
-      </PanelSectionRow>
-      <PanelSectionRow>
-        <DialogButton disabled={!ready || busy} onClick={() => openTyping({ title: t("talkt.typeTitle"), label: t("talkt.type"), sendLabel: t("talkt.send"), onSend: (text) => void send({ text }, ctx) })}>
-          {t("talkt.typeBtn")}
-        </DialogButton>
       </PanelSectionRow>
 
       <PanelSectionRow>

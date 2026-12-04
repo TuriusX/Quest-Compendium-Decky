@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.29.3
+- Go deeper is a big button under every Talk reply. Or just say "tell me more" and it opens the full answer for you.
+- Voice questions no longer cut you off mid-sentence.
+- A cleaner Ask and Talk. Ask now reads answers aloud, with Keep reading for the rest.
+- The game only gets quieter while you or the voice is talking. A spoken Ask question still sends after you close the
+  menu, and Speak sits at the top of Ask.
+
 ## 0.29.2
 - Sign up / Sign in is now always at the top when you're a guest, and Subscribe when you're signed in without Premium.
 

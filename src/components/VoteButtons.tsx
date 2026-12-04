@@ -34,10 +34,10 @@ export function VoteButtons({ info }: { info: ReportInfo }) {
   return (
     <div>
       <Focusable style={{ display: "flex", gap: 6 }} flow-children="horizontal">
-        <DialogButton style={{ ...small, ...(turn.vote === "up" ? { color: "#6ee7b7" } : {}) }} onClick={() => press("up")} aria-label={t("vote.up")}>
+        <DialogButton className="qc-vote-btn" style={{ ...small, ...(turn.vote === "up" ? { color: "#6ee7b7" } : {}) }} onClick={() => press("up")} aria-label={t("vote.up")}>
           <FaThumbsUp />
         </DialogButton>
-        <DialogButton style={{ ...small, ...(turn.vote === "down" ? { color: "#fcd34d" } : {}) }} onClick={() => press("down")} aria-label={t("vote.down")}>
+        <DialogButton className="qc-vote-btn" style={{ ...small, ...(turn.vote === "down" ? { color: "#fcd34d" } : {}) }} onClick={() => press("down")} aria-label={t("vote.down")}>
           <FaThumbsDown />
         </DialogButton>
       </Focusable>

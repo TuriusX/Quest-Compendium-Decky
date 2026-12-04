@@ -5,7 +5,7 @@
 import { addEventListener, removeEventListener } from "@decky/api";
 import { useEffect, useState } from "react";
 import { gameQuiet, saveTalk, speak, startRecording, stopRecording, talk as talkCall, voiceState, type GameInfo, type TalkMessage } from "./api";
-import { mergeTalkMsgs, nextSentences, speakable, type TalkMsg } from "./talkVoice";
+import { mergeTalkMsgs, nextSentences, speakable, spokenParts, type TalkMsg } from "./talkVoice";
 
 export type TalkPhase = "idle" | "listening" | "thinking" | "speaking";
 export interface TalkState {
@@ -29,10 +29,14 @@ export interface TalkCtx {
   timeZone?: string;
   /** A game is running and screenshots are on: Talk sends one, read when the words are about it (Dec 1 2026). */
   screen?: boolean;
+  /** Go deeper (the button, X, or saying "tell me more"): the question asked again as a full answer, in Ask. */
+  onDeeper?: (q: string) => void;
 }
 
 let state: TalkState = { gameKey: null, msgs: [], phase: "idle", live: null, error: null, left: null };
 const listeners = new Set<() => void>();
+// Ask answers read aloud (readAnswer, at the end).
+let ask: { id: string; reading: boolean; more: boolean; parts: string[]; at: number; game: string } = { id: "", reading: false, more: false, parts: [], at: 0, game: "" };
 const set = (patch: Partial<TalkState>) => {
   const was = state.phase;
   state = { ...state, ...patch };
@@ -40,12 +44,20 @@ const set = (patch: Partial<TalkState>) => {
   listeners.forEach((l) => l());
 };
 
-// The game quieter while Talk listens, thinks and speaks (Dec 1 2026; main.py game_quiet), back to normal 0.7 s after
-// (listening -> thinking -> speaking stays quiet without a bump). Off with Talk's "Quieter game" switch.
+// The game quieter only while the player or the voice is talking (owner, Dec 4 2026: "it should only lower the sound when
+// you or the ai is talking"; main.py game_quiet): full sound while the answer is found, so players can ask and go
+// straight back to playing. Back to normal 0.7 s after. Off with Talk's "Quieter game" switch.
 let quietOn = false;
 let quietTimer: ReturnType<typeof setTimeout> | null = null;
+// Ask's Speak listening (askVoice.ts) quiets the game the same way.
+let askListening = false;
+export function setAskListening(on: boolean): void {
+  if (on === askListening) return;
+  askListening = on;
+  quietFor(state.phase);
+}
 function quietFor(phase: TalkPhase) {
-  const want = phase !== "idle" && talkPrefs().quiet;
+  const want = (phase === "listening" || phase === "speaking" || askListening || ask.reading) && talkPrefs().quiet;
   if (quietTimer) { clearTimeout(quietTimer); quietTimer = null; }
   if (want && !quietOn) {
     quietOn = true;
@@ -182,6 +194,7 @@ function play(url: string): Promise<void> {
 export function stopVoice(): void {
   speaker?.stop();
   speaker = null;
+  if (ask.reading) setAsk({ reading: false });
   try {
     audio?.pause();
   } catch {
@@ -294,6 +307,17 @@ export async function send(input: { text?: string; audio?: string }, ctx: TalkCt
   } finally {
     removeEventListener("qc_talk", l as any);
   }
+  // "Go deeper" / "tell me more" said or typed (owner, Dec 4 2026): the server hands back the question for the full
+  // answer, asked as the Go deeper button asks it; the conversation notes it.
+  if (r.ok && r.deeper) {
+    sp?.stop();
+    if (speaker === sp) speaker = null;
+    const at = Date.now();
+    const said = (r.heard || typed || state.live?.q || "").trim() || "Voice message";
+    set({ msgs: [...state.msgs, { id: `${id}-q`, role: "user" as const, text: said, at: at - 1 }, { id: `${id}-a`, role: "assistant" as const, text: DEEPER_NOTE, at }].slice(-40), live: null, phase: "idle", ...(typeof r.talkLeft === "number" ? { left: r.talkLeft } : {}) });
+    ctx.onDeeper?.(r.deeper);
+    return true;
+  }
   if (!r.ok || !r.text) {
     sp?.stop();
     if (speaker === sp) speaker = null;
@@ -313,11 +337,56 @@ export async function send(input: { text?: string; audio?: string }, ctx: TalkCt
   return true;
 }
 
+/** The note left in the conversation when a reply went deeper (no Go deeper button under it). */
+export const DEEPER_NOTE = "↳ Go deeper";
+
 /** The last exchange (for Go deeper): what was said and the reply. */
 export function lastExchange(): { q: string; a: string } | null {
   const m = state.msgs;
   for (let i = m.length - 1; i > 0; i--) {
-    if (m[i].role === "assistant" && m[i - 1].role === "user") return { q: m[i - 1].text, a: m[i].text };
+    if (m[i].role === "assistant" && m[i - 1].role === "user" && m[i].text !== DEEPER_NOTE) return { q: m[i - 1].text, a: m[i].text };
   }
   return null;
+}
+
+// ---- Ask answers read aloud (owner, Dec 4 2026: "The ask also doesn't talk either like it does in the desktop version";
+// "Decky app does a great job in talking in talk mode") ----
+// Each new Ask answer: its first part (about 25 seconds, ending at a paragraph or sentence: talkVoice.ts spokenParts, as
+// the desktop's pop-up card) in Talk's voice (the game's narrator when Immersive is on), with the menu open or closed.
+// Keep reading reads the next part. Off with Talk's Read aloud switch.
+export interface AskReading {
+  /** The answer being read (its visualId), or "". */
+  id: string;
+  reading: boolean;
+  /** Parts not read yet. */
+  more: boolean;
+}
+const setAsk = (patch: Partial<typeof ask>) => {
+  ask = { ...ask, ...patch };
+  ask.more = ask.at < ask.parts.length;
+  quietFor(state.phase);
+  listeners.forEach((l) => l());
+};
+export const askReading = (): AskReading => ({ id: ask.id, reading: ask.reading, more: ask.more });
+
+/** A new Ask answer: read its first part (unless Read aloud is off). force: the Read aloud button, read anyway. */
+export function readAnswer(id: string, text: string, game: string, force = false): void {
+  if (!force && (state.phase === "listening" || state.phase === "thinking")) return;
+  stopVoice();
+  setAsk({ id, parts: spokenParts(text), at: 0, game, reading: false });
+  if (force || talkPrefs().read) readMore();
+}
+
+/** The next part of the answer (Keep reading), even with Read aloud off. */
+export function readMore(): void {
+  if (ask.at >= ask.parts.length) return;
+  stopVoice();
+  const part = ask.parts[ask.at];
+  const sp = new Speaker(ask.game, talkPrefs().immersive, () => {
+    if (speaker === sp) speaker = null;
+    setAsk({ reading: false });
+  });
+  speaker = sp;
+  setAsk({ at: ask.at + 1, reading: true });
+  sp.feed(part, true);
 }

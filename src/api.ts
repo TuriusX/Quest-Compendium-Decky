@@ -291,7 +291,7 @@ export type TalkMessage = { id: string; role: "user" | "assistant"; text: string
 export const saveTalk = callable<[req: { game: GameInfo; messages: { id: string; role: "user" | "assistant"; text: string; timestamp: number }[] }], { ok: boolean }>("save_talk");
 /** Talk (owner, Dec 1 2026): one reply, streamed to the panel as "qc_talk" events while it's written. */
 export type TalkRequest = { id: string; text?: string; audio?: string; history: { role: string; text: string }[]; game: GameInfo | null; place?: { name: string } | null; language?: string; immersive?: boolean; timeZone?: string; screen?: boolean };
-export type TalkResult = { ok: boolean; text?: string; heard?: string; talkLeft?: number; limit?: boolean; error?: string; notice?: string | null };
+export type TalkResult = { ok: boolean; text?: string; heard?: string; deeper?: string; talkLeft?: number; limit?: boolean; error?: string; notice?: string | null };
 export const talk = callable<[req: TalkRequest], TalkResult>("talk");
 /** One sentence in a voice (the game's narrator when immersive), as a data URL to play. */
 /** The game quieter while Talk listens and speaks (Dec 1 2026): every stream but Steam's own at 30%, then back. */

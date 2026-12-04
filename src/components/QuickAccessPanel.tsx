@@ -8,12 +8,12 @@ import {
 } from "@decky/ui";
 import { offerWorth } from "../worthBus";
 import { useEffect, useRef, useState } from "react";
-import { FaCog, FaComments, FaPlus } from "react-icons/fa";
+import { FaChevronDown, FaChevronRight, FaChevronUp, FaCog, FaComments, FaKeyboard, FaMicrophone, FaPlus, FaRegCommentDots } from "react-icons/fa";
 import { ask, AskRequest, AnswerModel, getQuota, getState, learnGame, PluginState, Turn, visual, drawn, getRecap, saveRecap, saveTurn, accountTurns, funnelOpened, funnelStep } from "../api";
 import { deckMid, mergeShared } from "../accountSync";
 import { TalkTab } from "./TalkTab";
 import { openTyping } from "./TypeModal";
-import { clearTalk, switchTalk, talkFromAccount, useTalk } from "../talk";
+import { askReading, clearTalk, readAnswer, readMore, stopVoice, switchTalk, talkFromAccount, useTalk } from "../talk";
 import { balancesOf, deviceTimeZone, modelLabel, questionsLine } from "../answerModel";
 import { AnswerMeter } from "./AnswerMeter";
 import { UpdateNotice } from "./UpdateNotice";
@@ -45,7 +45,7 @@ import { storyPhrase } from "../format";
 import { quickChips, quickLabelKey, type QuickId } from "../quick";
 import { PremiumQR, TrialEndsNote } from "./PremiumQR";
 import { DeckFacts } from "./DeckFacts";
-import { startRecording, stopRecording, voiceState } from "../api";
+import { askVoicePress, askVoiceSend, setAskSender, useAskVoice } from "../askVoice";
 import { GamepadButton } from "@decky/ui";
 import { useQuickAccessVisible } from "@decky/api";
 
@@ -362,6 +362,8 @@ export function QuickAccessPanel() {
             place: res.place?.name ? res.place : null,
           }).catch(() => {});
         }
+        // Read aloud as the desktop's pop-up card does (owner, Dec 4 2026): the first part, with the menu open or closed.
+        readAnswer(answerTurn.visualId!, res.text, liveGame?.name || fallbackGameName(getChat().gameKey));
         if (answerTurn.checkId && answerTurn.shot && answerTurn.points) {
           const { checkId, shot, points } = answerTurn;
           // After the answer is stored (the check finds it again by its checkId).
@@ -429,46 +431,19 @@ export function QuickAccessPanel() {
   const nextTurn = () => submit(t("log.nextTurnQ"), { shot: true });
   // Speak (owner, Nov 20 2026, as the desktop's voice): press A (or tap) and talk; it sends with a screenshot by itself
   // once you stop talking (main.py VoiceEnd), or press again to send sooner. Holding A and letting go still sends then.
-  const [talking, setTalking] = useState(false);
-  const talkingRef = useRef(false);
-  const [talkError, setTalkError] = useState<string | null>(null);
+  // The listening lives in askVoice.ts so it carries on, and asks, with the menu closed (owner, Dec 4 2026).
+  const voice = useAskVoice();
+  const talking = voice.listening;
+  const talkError = voice.error === "nothing" ? t("talk.nothing") : voice.error;
+  setAskSender((audio) => void submit(t("talk.voice"), { audio, shot: true }));
   // Steam also sends a click when A comes back up: a click right after a gamepad press isn't a touch tap.
   const lastPadAt = useRef(0);
   const padDownAt = useRef(0);
-  const talkStart = async () => {
-    if (talkingRef.current || chat.busy || !ps) return;
-    setTalkError(null);
-    const r = await startRecording(true).catch((e) => ({ ok: false, error: String(e?.message || e) }));
-    if (!r.ok) return void setTalkError(r.error || t("talk.failed"));
-    talkingRef.current = true;
-    setTalking(true);
-    // Listening for the end of what's said: it sends, or stops quietly when nothing was said.
-    const watch = async () => {
-      while (talkingRef.current) {
-        await new Promise((res) => setTimeout(res, 200));
-        if (!talkingRef.current) return;
-        const v = await voiceState().catch(() => null);
-        if (!v || v.state === "listen" || v.state === "manual") continue;
-        if (v.state === "end") return void talkEnd();
-        if (v.state === "nothing") {
-          talkingRef.current = false;
-          setTalking(false);
-          await stopRecording().catch(() => null);
-          return void setTalkError(t("talk.nothing"));
-        }
-        if (v.state === "idle") { talkingRef.current = false; setTalking(false); return; }
-      }
-    };
-    void watch();
+  const talkStart = () => {
+    if (talking || chat.busy || !ps) return;
+    void askVoicePress(t("talk.failed"));
   };
-  const talkEnd = async () => {
-    if (!talkingRef.current) return;
-    talkingRef.current = false;
-    setTalking(false);
-    const r: { ok: boolean; audio?: string; error?: string } = await stopRecording().catch((e) => ({ ok: false, error: String(e?.message || e) }));
-    if (r.ok && r.audio) void submit(t("talk.voice"), { audio: r.audio, shot: true });
-    else setTalkError(r.error || t("talk.failed"));
-  };
+  const talkEnd = () => void askVoiceSend(t("talk.failed"));
   const canTalk = !!ps?.tools.recorder;
   const askQuick = (id: QuickId) => submit(t(quickLabelKey(id)), { quick: id, ...(id === "where" ? { shot: true } : {}) });
   // The chips that fit (as in the desktop app): starters before an answer, two follow-ups after it ("Show me where on
@@ -603,6 +578,14 @@ export function QuickAccessPanel() {
                 <DialogButton className="qc-mini-btn" onClick={() => openPage(ANSWER_ROUTE)}>
                   {last.turn.sourceLinks?.length ? t("answer.fullSources", { n: last.turn.sourceLinks.length }) : t("answer.full")}
                 </DialogButton>
+                {/* Read aloud / Keep reading / Stop (owner, Dec 4 2026, as the desktop's card and its Keep reading). */}
+                {(() => {
+                  const r = askReading();
+                  const mine = r.id === last.turn.visualId;
+                  if (mine && r.reading) return <DialogButton className="qc-mini-btn qc-read-btn" onClick={() => stopVoice()}>■ {t("answer.stopReading")}</DialogButton>;
+                  if (mine && r.more) return <DialogButton className="qc-mini-btn qc-read-btn" onClick={() => readMore()}>🔊 {t("answer.keepReading")}</DialogButton>;
+                  return <DialogButton className="qc-mini-btn qc-read-btn" onClick={() => readAnswer(last.turn.visualId || `a${last.index}`, last.turn.text, game?.name || fallbackGameName(getChat().gameKey), true)}>🔊 {t("answer.readAloud")}</DialogButton>;
+                })()}
                 {/* (Report this answer is on the full answer page: owner, Nov 24 2026, Deck audit, one row less here.) */}
               </Focusable>
             </PanelSectionRow>
@@ -630,34 +613,37 @@ export function QuickAccessPanel() {
   // a controller every row is a press; talking is the main way to ask on a Deck).
   const quickRow = (
     <>
+      {/* Quick questions as a calm list of suggestions, not a grid of grey boxes (owner, Dec 4 2026: "a bunch of cramped
+          together buttons. The grey buttons especially seem amateurish"). */}
       <PanelSectionRow>
-        <Focusable className="qc-presets" flow-children="horizontal">
+        <Focusable className="qc-suggest" flow-children="vertical">
           {chips.shown.slice(0, chips.extra.length > 0 ? 2 : 3).map((id) => (
-            <DialogButton key={id} disabled={chat.busy || !ps} onClick={() => askQuick(id)}>
-              {t(quickLabelKey(id))}
+            <DialogButton key={id} className="qc-sug" disabled={chat.busy || !ps} onClick={() => askQuick(id)}>
+              <FaRegCommentDots className="qc-sug-icon" aria-hidden="true" />
+              <span className="qc-sug-text">{t(quickLabelKey(id))}</span>
+              <FaChevronRight className="qc-sug-go" aria-hidden="true" />
+            </DialogButton>
+          ))}
+          {moreOpen && chips.extra.length > 0 && [...chips.shown.slice(2), ...chips.extra].map((id) => (
+            <DialogButton key={id} className="qc-sug" disabled={chat.busy || !ps} onClick={() => { setMoreOpen(false); askQuick(id); }}>
+              <FaRegCommentDots className="qc-sug-icon" aria-hidden="true" />
+              <span className="qc-sug-text">{t(quickLabelKey(id))}</span>
+              <FaChevronRight className="qc-sug-go" aria-hidden="true" />
             </DialogButton>
           ))}
           {chips.extra.length > 0 && (
-            <DialogButton className="qc-more-btn" disabled={chat.busy || !ps} onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen}>
-              {moreOpen ? t("more.less") : t("more.button")}
+            <DialogButton className="qc-sug qc-sug-quiet" disabled={chat.busy || !ps} onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen}>
+              <span className="qc-sug-text">{moreOpen ? t("more.less") : t("more.button")}</span>
+              {moreOpen ? <FaChevronUp className="qc-sug-go" aria-hidden="true" /> : <FaChevronDown className="qc-sug-go" aria-hidden="true" />}
             </DialogButton>
           )}
         </Focusable>
       </PanelSectionRow>
-      {moreOpen && chips.extra.length > 0 && (
-        <PanelSectionRow>
-          <Focusable className="qc-presets qc-presets-more" flow-children="horizontal">
-            {[...chips.shown.slice(2), ...chips.extra].map((id) => (
-              <DialogButton key={id} disabled={chat.busy || !ps} onClick={() => { setMoreOpen(false); askQuick(id); }}>
-                {t(quickLabelKey(id))}
-              </DialogButton>
-            ))}
-          </Focusable>
-        </PanelSectionRow>
-      )}
     </>
   );
-  const composer = (
+  // Speak sits at the top of Ask, purple (owner, Dec 4 2026: "The speak button there should also always be on top so
+  // players can see it and not be grey but purple so it stands out").
+  const speakRow = (
     <PanelSection>
       {canTalk && (
         <PanelSectionRow>
@@ -668,27 +654,36 @@ export function QuickAccessPanel() {
               lastPadAt.current = Date.now();
               padDownAt.current = Date.now();
               // Pressed again while listening: send now.
-              if (talkingRef.current) void talkEnd();
-              else void talkStart();
+              if (talking) talkEnd();
+              else talkStart();
             }}
             onButtonUp={(e: any) => {
               if (e?.detail?.button !== GamepadButton.OK) return;
               lastPadAt.current = Date.now();
               // Held while speaking, then let go: send then. A quick press keeps listening until you stop talking.
-              if (talkingRef.current && Date.now() - padDownAt.current >= 700) void talkEnd();
+              if (talking && Date.now() - padDownAt.current >= 700) talkEnd();
             }}
             onClick={() => {
               if (Date.now() - lastPadAt.current < 800) return;
-              if (talkingRef.current) void talkEnd();
-              else void talkStart();
+              if (talking) talkEnd();
+              else talkStart();
             }}
-            className={talking ? "qc-talking" : undefined}
+            className={`qc-speak${talking ? " qc-talking" : ""}${!showAnswerSection ? " qc-speak-hero" : ""}`}
           >
-            {talking ? t("talk.listening") : t("talk.button")}
+            {/* Nothing asked yet: a big inviting card (as Talk's mic); after an answer, a slim bar above it. */}
+            <span className="qc-speak-dot" aria-hidden="true"><FaMicrophone /></span>
+            <span className="qc-speak-text">
+              <span className="qc-speak-big">{talking ? t("talk.listening") : t("talk.button")}</span>
+              {!showAnswerSection && !talking && <span className="qc-speak-sub">{t("talkt.pressSub")}</span>}
+            </span>
           </DialogButton>
           {talkError && <div className="qc-note qc-muted" style={{ marginTop: 4 }}>{talkError}</div>}
         </PanelSectionRow>
       )}
+    </PanelSection>
+  );
+  const composer = (
+    <PanelSection>
       {quickRow}
       {/* (The questions-left row went into the top card's chip, Nov 24 2026.) */}
       {modelNote && (
@@ -698,8 +693,9 @@ export function QuickAccessPanel() {
       )}
       {/* Typing in its own dialog (Dec 1 2026: letters typed on the touch keyboard went missing in the panel). */}
       <PanelSectionRow>
-        <DialogButton disabled={chat.busy || !ps} onClick={() => openTyping({ title: t("ask.typeTitle"), label: answer ? t("ask.followup") : t("ask.typeLabel"), sendLabel: t("ask.button"), onSend: (text) => void submit(text) })}>
-          {answer ? t("ask.typeFollowup") : t("ask.typeBtn")}
+        <DialogButton className="qc-sug qc-sug-type" disabled={chat.busy || !ps} onClick={() => openTyping({ title: t("ask.typeTitle"), label: answer ? t("ask.followup") : t("ask.typeLabel"), sendLabel: t("ask.button"), onSend: (text) => void submit(text) })}>
+          <FaKeyboard className="qc-sug-icon" aria-hidden="true" />
+          <span className="qc-sug-text">{answer ? t("ask.typeFollowup") : t("ask.typeBtn")}</span>
         </DialogButton>
       </PanelSectionRow>
     </PanelSection>
@@ -712,19 +708,21 @@ export function QuickAccessPanel() {
   })();
   // Talk sees the screen while a game runs (owner, Dec 1 2026; the server reads it when the words are about it).
   const talkScreen = !!ps && !!ps.settings.include_screenshot && !!ps.tools.gamescopectl && !!game && !game.ask;
-  const talkCtx = { gameKey: chat.gameKey, game: talkGame, place: talkGame ? lastPlace(talkGame.name) : null, language: aiLanguageName(), timeZone: deviceTimeZone(), screen: talkScreen };
+  // Go deeper: the Talk question asked again as a full answer in Ask (the button, X, or saying "tell me more").
+  const goDeeper = (question: string) => { setTab("companion"); void submit(question, { shot: true }); };
+  const talkCtx = { gameKey: chat.gameKey, game: talkGame, place: talkGame ? lastPlace(talkGame.name) : null, language: aiLanguageName(), timeZone: deviceTimeZone(), screen: talkScreen, onDeeper: goDeeper };
   const talkTab = (
     <>
     <TalkTab
       ctx={talkCtx}
       ready={!!ps}
       canListen={canTalk}
-      onDeeper={(question) => { setTab("companion"); void submit(question, { shot: true }); }}
+      onDeeper={goDeeper}
     />
     {/* The same action bar as Ask's (owner, Dec 1 2026: "add a settings bar to the talk tab as well"). */}
     <PanelSection>
       <PanelSectionRow>
-        <Focusable className="qc-actions" flow-children="horizontal">
+        <Focusable className="qc-actions qc-ghostbar" flow-children="horizontal">
           {talkState.msgs.length > 0 && (
             <DialogButton disabled={talkState.phase === "thinking"} onClick={() => clearTalk()}>
               <FaPlus size={11} />
@@ -754,11 +752,11 @@ export function QuickAccessPanel() {
         </PanelSectionRow>
       )}
       <PanelSectionRow>
-        <Focusable className="qc-presets" flow-children="horizontal">
-          <DialogButton disabled={chat.busy || !ps} onClick={() => { setTab("companion"); void askQuick("next" as QuickId); }}>
-            {t(quickLabelKey("next" as QuickId))}
-          </DialogButton>
-        </Focusable>
+        <DialogButton className="qc-sug" disabled={chat.busy || !ps} onClick={() => { setTab("companion"); void askQuick("next" as QuickId); }}>
+          <FaRegCommentDots className="qc-sug-icon" aria-hidden="true" />
+          <span className="qc-sug-text">{t(quickLabelKey("next" as QuickId))}</span>
+          <FaChevronRight className="qc-sug-go" aria-hidden="true" />
+        </DialogButton>
       </PanelSectionRow>
       {/* Achievement help for any Steam game (owner, Dec 2 2026): the list, what's unlocked here, how to get each. */}
       {game && !game.ask && game.appId > 0 && (
@@ -860,6 +858,9 @@ export function QuickAccessPanel() {
         logTab
       ) : (
         <>
+          {/* A new answer scrolls here: Speak stays in view with the answer under it (owner, Dec 4 2026). */}
+          <div ref={answerTop} />
+          {speakRow}
           <PanelSection>
             {/* (Help me here moved to the Talk tab, Dec 1 2026; its note lands here in Ask.) */}
             {recap && recap.key === getChat().gameKey && (
@@ -874,7 +875,6 @@ export function QuickAccessPanel() {
                 </Focusable>
               </PanelSectionRow>
             )}
-            <div ref={answerTop} />
             {answerRows}
           </PanelSection>
 
@@ -889,7 +889,7 @@ export function QuickAccessPanel() {
 
           <PanelSection>
             <PanelSectionRow>
-              <Focusable className="qc-actions" flow-children="horizontal">
+              <Focusable className="qc-actions qc-ghostbar" flow-children="horizontal">
                 {chat.history.length > 0 && (
                   <>
                     <DialogButton onClick={() => openPage(ANSWER_ROUTE)}>

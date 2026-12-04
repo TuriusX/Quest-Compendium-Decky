@@ -392,7 +392,8 @@ const CSS = `
 .qc-head > .qc-chip-btn.qc-chip-out { border-color: rgba(251,191,36,.6) !important; color: #fcd34d !important; }
 .qc-chip-caret { font-size: 9px; opacity: .8; }
 /* Sign up / Sign in (guests) and Subscribe (signed in, not Premium) under the game's name (owner, Dec 4 2026: front and center). */
-.qc-cta { width: 100% !important; min-height: 34px !important; padding: 6px 10px !important; border-radius: 8px !important; background: ${PURPLE} !important; color: #120d1f !important; font-weight: 800 !important; font-size: 13px !important; box-shadow: 0 0 10px rgba(168,127,251,.35); }
+.qc-cta { width: 100% !important; min-height: 32px !important; padding: 5px 10px !important; border-radius: 10px !important; background: rgba(168,127,251,.08) !important; border: 1.5px solid ${PURPLE} !important; color: #d9c8ff !important; font-weight: 800 !important; font-size: 13px !important; box-shadow: none; }
+.qc-cta.gpfocus, .qc-cta:hover { background: ${PURPLE} !important; color: #120d1f !important; }
 .qc-cta.gpfocus, .qc-cta:focus-visible { outline: 2px solid #fff !important; outline-offset: 2px; }
 .qc-chip-card { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; gap: 4px; }
 .qc-answer-kind-end { margin: 6px 0 0; }
@@ -416,8 +417,41 @@ const CSS = `
 .qc-bar > b { display: block; height: 100%; background: ${PURPLE}; transition: width 1s linear; }
 .qc-mini { display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-start; width: 100%; }
 .qc-mini-btn { flex: 1 1 auto; width: auto !important; min-width: 0 !important; padding: 4px 10px !important; font-size: 12px !important; white-space: nowrap; }
+/* Under an answer: outlined, not grey boxes (owner, Dec 4 2026). */
+.qc-mini > .qc-mini-btn, .qc-vote-btn { background: rgba(255,255,255,.035) !important; border: 1px solid rgba(168,127,251,.20) !important; border-radius: 8px !important; box-shadow: none !important; }
+.qc-mini > .qc-mini-btn { color: #e6e1f7 !important; }
+.qc-mini > .qc-mini-btn.gpfocus, .qc-mini > .qc-mini-btn:focus-visible, .qc-mini > .qc-mini-btn:hover, .qc-vote-btn.gpfocus, .qc-vote-btn:focus-visible, .qc-vote-btn:hover { background: rgba(168,127,251,.16) !important; border-color: ${PURPLE} !important; }
+.qc-mini > .qc-read-btn { color: #d9c8ff !important; }
 .qc-empty { font-size: 13px; color: #b9b2d6; line-height: 1.45; padding: 4px 2px; }
 .qc-talking { outline: 2px solid ${PURPLE}; }
+.qc-speak { width: 100% !important; display: flex !important; align-items: center; justify-content: center; gap: 10px; min-height: 42px !important; padding: 6px 12px !important; border-radius: 12px !important; background: ${PURPLE} !important; color: #120d1f !important; font-weight: 800 !important; font-size: 15px !important; box-shadow: 0 0 12px rgba(168,127,251,.35); }
+.qc-speak-dot { display: inline-flex; align-items: center; justify-content: center; }
+.qc-speak-text { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.qc-speak-big { font-size: 15px; font-weight: 800; }
+.qc-speak-sub { font-size: 11px; font-weight: 600; opacity: .75; }
+/* Nothing asked yet: a big card with a round mic, like Talk's (owner, Dec 4 2026). */
+.qc-speak.qc-speak-hero { flex-direction: column; gap: 8px; padding: 16px 12px !important; border-radius: 14px !important; background: linear-gradient(165deg, rgba(168,127,251,.30), rgba(168,127,251,.10)) !important; border: 1px solid rgba(168,127,251,.55) !important; color: #f4f1ff !important; box-shadow: none; }
+.qc-speak-hero .qc-speak-dot { width: 48px; height: 48px; border-radius: 50%; background: ${PURPLE}; color: #120d1f; font-size: 20px; box-shadow: 0 0 16px rgba(168,127,251,.55); }
+.qc-speak-hero .qc-speak-big { font-size: 17px; }
+.qc-speak.qc-speak-hero.qc-talking { background: linear-gradient(165deg, rgba(110,231,183,.26), rgba(110,231,183,.08)) !important; border-color: rgba(110,231,183,.65) !important; color: #f4f1ff !important; outline: none; box-shadow: 0 0 0 3px rgba(110,231,183,.15); }
+.qc-speak-hero.qc-talking .qc-speak-big { font-size: 15px; }
+.qc-speak-hero.qc-talking .qc-speak-dot { background: #6ee7b7; box-shadow: 0 0 16px rgba(110,231,183,.6); }
+/* Quick questions: calm suggestion rows (owner, Dec 4 2026: "The grey buttons especially seem amateurish"). */
+.qc-suggest { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.qc-sug { width: 100% !important; min-width: 0 !important; display: flex !important; align-items: center; justify-content: flex-start !important; gap: 10px; text-align: left !important; padding: 9px 12px !important; min-height: 0 !important; border-radius: 10px !important; background: rgba(255,255,255,.035) !important; border: 1px solid rgba(168,127,251,.20) !important; color: #e6e1f7 !important; font-size: 13px !important; font-weight: 600 !important; line-height: 1.25 !important; box-shadow: none !important; }
+.qc-sug.gpfocus, .qc-sug:focus-visible, .qc-sug:hover { background: rgba(168,127,251,.16) !important; border-color: ${PURPLE} !important; color: #fff !important; }
+.qc-sug-icon { flex: 0 0 auto; color: ${PURPLE}; font-size: 13px; }
+.qc-sug-text { flex: 1 1 auto; min-width: 0; }
+.qc-sug-go { flex: 0 0 auto; font-size: 10px; opacity: .45; }
+.qc-sug-quiet { background: transparent !important; border-color: transparent !important; color: #b9b2d6 !important; justify-content: center !important; padding: 5px 12px !important; font-size: 12px !important; }
+.qc-sug-quiet .qc-sug-text { flex: 0 0 auto; }
+.qc-sug[disabled], .qc-sug.Disabled { opacity: .5; }
+/* The bottom bars (New, Conversation, Settings): quiet text buttons, not grey boxes. */
+.qc-ghostbar > * { background: transparent !important; color: #b9b2d6 !important; box-shadow: none !important; border: 1px solid transparent !important; }
+.qc-ghostbar > .gpfocus, .qc-ghostbar > *:focus-visible, .qc-ghostbar > *:hover { background: rgba(255,255,255,.06) !important; color: #fff !important; border-color: rgba(168,127,251,.35) !important; }
+.qc-speak.gpfocus, .qc-speak:focus-visible { outline: 2px solid #fff !important; outline-offset: 2px; }
+.qc-speak.qc-talking { background: #6ee7b7 !important; box-shadow: 0 0 0 3px rgba(110,231,183,.3); outline: none; }
+.qc-speak[disabled], .qc-speak.Disabled { opacity: .55; }
 .qc-vis-pic-btn { display: block; border-radius: 6px; overflow: hidden; }
 .qc-vis-pic-btn.qc-focused { box-shadow: 0 0 0 2px #fff; }
 
@@ -455,6 +489,13 @@ const CSS = `
 @keyframes qc-talk-pulse { 50% { box-shadow: 0 0 0 7px rgba(110,231,183,.15); } }
 .qc-talk-mic-big { font-weight: 800; font-size: 14px; }
 .qc-talk-mic-sub { font-size: 11px; color: #b9b2d6; }
+.qc-deeper-btn { width: 100% !important; display: flex !important; flex-direction: column; align-items: center; gap: 2px; padding: 8px 10px !important; border-radius: 10px !important; background: ${PURPLE} !important; color: #120d1f !important; box-shadow: 0 0 12px rgba(168,127,251,.4); }
+.qc-deeper-btn.gpfocus, .qc-deeper-btn:focus-visible { outline: 2px solid #fff !important; outline-offset: 2px; }
+.qc-deeper-main { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 800; }
+.qc-deeper-key { font-size: 10px; font-weight: 800; border: 1.5px solid currentColor; border-radius: 50%; width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; opacity: .75; }
+.qc-deeper-sub { font-size: 11px; font-weight: 600; opacity: .8; }
+.qc-deeper-hint { font-size: 11px; color: #b9b2d6; text-align: center; margin-top: -2px; }
+.qc-small-btn { min-height: 28px !important; padding: 4px 10px !important; font-size: 12px !important; }
 .qc-talk-conv { display: flex; flex-direction: column; gap: 6px; }
 .qc-talk-you { align-self: flex-end; max-width: 88%; background: #2a2148; padding: 5px 9px; border-radius: 10px 10px 2px 10px; font-size: 12.5px; color: #f4f1ff; }
 .qc-talk-ai { align-self: flex-start; max-width: 96%; background: rgba(255,255,255,.04); border: 1px solid rgba(168,127,251,.22); padding: 6px 9px; border-radius: 10px 10px 10px 2px; font-size: 12.5px; color: #e6e1f7; white-space: pre-wrap; }

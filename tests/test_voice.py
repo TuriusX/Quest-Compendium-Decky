@@ -37,7 +37,13 @@ def run(level, **over):
 
 
 s, t = run(lambda t: 0.1 if 500 <= t < 2500 else 0.003)
-check("talks 0.5-2.5 s then quiet: ends ~1.3 s after the last word", s == "end" and 3700 <= t <= 3900, (s, t))
+check("talks 0.5-2.5 s then quiet: ends ~1.8 s after the last word", s == "end" and 4200 <= t <= 4400, (s, t))
+s, t = run(lambda t: 0.1 if (500 <= t < 2000 or 3500 <= t < 5000) else 0.003)
+check("a 1.5 s pause mid-question doesn't end it", s == "end" and t > 5000, (s, t))
+s, t = run(lambda t: 0.12 if 100 <= t < 1500 else 0.045 if 1500 <= t < 4000 else 0.003)
+check("talking from the very start, then softer: not cut off", s == "end" and t > 4000, (s, t))
+s, t = run(lambda t: 0.15 if 600 <= t < 1500 else 0.045 if 1500 <= t < 3500 else 0.03)
+check("softer words over game sound still count", s == "end" and t > 3500, (s, t))
 s, t = run(lambda t: 0.1 if 500 <= t < 5000 and (t // 700) % 2 == 0 else 0.003)
 check("short pauses between words don't end it", s == "end" and t > 5000, (s, t))
 check("nothing said: stops without sending at 8 s", run(lambda t: 0.004) == ("nothing", 8000))
@@ -65,7 +71,7 @@ for i in range(0, len(audio), 3200):  # 100 ms pieces
     if state != "listen":
         break
 check("PCM: quiet, speech, quiet -> end", state == "end", state)
-check("PCM: ends about 1.3 s after the speech", 3.0 <= seen / 16000 <= 3.4, seen / 16000)
+check("PCM: ends about 1.8 s after the speech", 3.5 <= seen / 16000 <= 3.9, seen / 16000)
 
 
 # _watch_voice against a WAV file that grows like a live recording.

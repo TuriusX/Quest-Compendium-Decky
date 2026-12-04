@@ -74,12 +74,15 @@ class VoiceEnd:
 
     CALIBRATE_MS = 250
     MIN_SPEECH_MS = 250
-    SILENCE_MS = 1300
+    # 1.3 s cut players off mid-question (owner, Dec 4 2026: "sometimes the app ends the question in the middle of me
+    # talking"): a longer pause, the quietest calibration moment as the room's noise, and softer words count once talking.
+    SILENCE_MS = 1800
     NO_SPEECH_MS = 8000
     MAX_MS = 45000
     FLOOR = 0.012
     CEILING = 0.06
     FACTOR = 2.8
+    KEEP = 0.6
 
     def __init__(self) -> None:
         self.start = -1.0
@@ -97,10 +100,11 @@ class VoiceEnd:
         age = t - self.start
         v = max(0.0, float(level)) if level == level else 0.0
         if age < self.CALIBRATE_MS:
-            self.noise = (self.noise * self.samples + v) / (self.samples + 1)
+            self.noise = min(self.noise, v) if self.samples else v
             self.samples += 1
             return "listen"
-        threshold = max(self.FLOOR, min(self.CEILING, self.noise * self.FACTOR))
+        base = max(self.FLOOR, min(self.CEILING, self.noise * self.FACTOR))
+        threshold = max(self.FLOOR, base * self.KEEP) if self.speech > 0 else base
         if v >= threshold:
             self.speech += dt
             self.last_loud = t
@@ -1362,7 +1366,8 @@ class Plugin:
     async def talk(self, req: Dict[str, Any]) -> Dict[str, Any]:
         """One Talk reply (the server's /api/chat with chat: true, as the desktop's Talk tab), streamed: each piece goes to
         the panel as a "qc_talk" event ({id, t: "text" | "heard" | "reset", ...}) while it's written. Returns the finished
-        reply: {ok, text, heard, talkLeft} or {ok: False, error, limit}. Its own daily count, never the questions."""
+        reply: {ok, text, heard, talkLeft, deeper?} or {ok: False, error, limit}; deeper (the question for a full answer)
+        comes back with no text when the player asked to go deeper. Its own daily count, never the questions."""
         rid = str(req.get("id") or "")[:40]
         text = str(req.get("text") or "").strip()[:MAX_QUESTION_CHARS]
         audio = req.get("audio")
@@ -1378,6 +1383,9 @@ class Plugin:
         payload: Dict[str, Any] = {
             "chat": True,
             "stream": True,
+            # "Go deeper" / "tell me more" said to Talk hands the question on to a full answer (owner, Dec 4 2026, as the
+            # desktop's Talk: chatMode.ts DEEPER_RULE): the reply is then {deeper} with no words.
+            "deeperOk": True,
             "question": text or "Voice message",
             "history": history,
             "aiMode": "roleplay" if req.get("immersive") is not False else "standard",
@@ -1458,7 +1466,10 @@ class Plugin:
         status = _to_int(done.get("status")) or 0
         reply = str(done.get("text") or shown or "").strip()
         left = done.get("talkLeft")
-        out: Dict[str, Any] = {"ok": status == 200 and bool(reply), "text": reply, "notice": notice}
+        deeper = str(done.get("deeper") or "").strip()[:MAX_QUESTION_CHARS] if status == 200 else ""
+        out: Dict[str, Any] = {"ok": status == 200 and bool(reply or deeper), "text": reply, "notice": notice}
+        if deeper:
+            out["deeper"] = deeper
         if isinstance(left, int) and not isinstance(left, bool):
             out["talkLeft"] = left
         if isinstance(done.get("heard"), str):

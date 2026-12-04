@@ -47,3 +47,56 @@ export function mergeTalkMsgs(a: TalkMsg[], b: TalkMsg[], keep = 40): TalkMsg[] 
   for (const m of [...b, ...a]) if (m && m.id && m.text) byId.set(m.id, m);
   return [...byId.values()].sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : 1)).slice(-keep);
 }
+
+// ---- Ask answers read aloud (owner, Dec 4 2026: "The ask also doesn't talk ... like it does in the desktop version") ----
+// The desktop's pop-up card (electron/answerCard.cjs spokenParts, same numbers): the answer in plain words, cut into parts
+// of about READ_WORDS words (some 25 seconds aloud), each ending where a paragraph ends, or a sentence in a long one. The
+// first part is read; Keep reading reads the next.
+const READ_WORDS = 65;
+const wordCount = (s: string) => String(s || "").split(/\s+/).filter(Boolean).length;
+function plainSpoken(s: string): string {
+  return String(s || "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/^#+\s*(.*?)[.:]?\s*$/gm, "$1.")
+    .replace(/^\s*(?:[-•*]|\d+[.)])\s+/gm, "")
+    .replace(/[*_`~>|]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+export function spokenParts(text: string): string[] {
+  // Paragraphs: blank lines, and each list item on its own.
+  const paras = String(text || "")
+    .split(/\n\s*\n|\n(?=\s*(?:[-•*]|\d+[.)])\s)/)
+    .map(plainSpoken)
+    .filter(Boolean);
+  const parts: string[] = [];
+  let cur = "";
+  for (const p of paras) {
+    // A long paragraph goes sentence by sentence (so a part can end inside it, at a sentence's end).
+    const pieces = wordCount(p) > READ_WORDS * 1.5 ? (p.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) || [p]).map((x) => x.trim()).filter(Boolean) : [p];
+    for (const piece of pieces) {
+      // (A paragraph that would take it well past the mark waits for the next part; up to 30% over, it's finished.)
+      if (cur && wordCount(cur) + wordCount(piece) > READ_WORDS * 1.3 && wordCount(cur) >= READ_WORDS * 0.5) {
+        parts.push(cur);
+        cur = piece;
+      } else cur = cur ? `${cur} ${piece}` : piece;
+      // Inside a long paragraph: a sentence's end, once enough has been said.
+      if (pieces.length > 1 && wordCount(cur) >= READ_WORDS) {
+        parts.push(cur);
+        cur = "";
+      }
+    }
+    // Enough said by the end of a paragraph: a natural place to stop.
+    if (wordCount(cur) >= READ_WORDS * 0.7) {
+      parts.push(cur);
+      cur = "";
+    }
+  }
+  // A short last bit goes with the part before it (never a Keep reading for one line).
+  if (cur) {
+    if (parts.length && wordCount(cur) < 15) parts[parts.length - 1] += ` ${cur}`;
+    else parts.push(cur);
+  }
+  return parts;
+}
