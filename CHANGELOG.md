@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.29.5
+- Guide pages open right in the Guides tab (Full screen is one tap away).
+- Typing into a page's search boxes works with the on-screen keyboard.
+- Ads are blocked on guide sites.
+
 ## 0.29.4
 - Guides is now a browser: type any guide's address or search, keep up to 3 pages open, and ★ Save your own guides
   for each game.

@@ -1,6 +1,8 @@
 import { DialogButton, Focusable } from "@decky/ui";
 import { FaSearch, FaStar, FaRegStar } from "react-icons/fa";
-import { addressOrSearch, backToGame, closeGuide, currentGuideBrowser, getBrowserContainer, isSaved, openGuide, toggleSaved, useGuideInfo } from "../guideBrowser";
+import { useEffect } from "react";
+import { addressOrSearch, backToGame, closeGuide, currentGuideBrowser, getBrowserContainer, isSaved, openGuide, setGuideFullScreen, toggleSaved, useGuideInfo } from "../guideBrowser";
+import { GuideView } from "./GuideView";
 import { useT } from "../i18n";
 import { ThemeStyle } from "../theme";
 import { openTyping } from "./TypeModal";
@@ -25,6 +27,11 @@ export function GuidePage() {
   const Container = getBrowserContainer();
   const view = browser?.m_browserView;
   const saved = isSaved(info.url);
+  // Up: the Guides tab doesn't show the page in the menu meanwhile (one page can only be drawn in one place).
+  useEffect(() => {
+    setGuideFullScreen(true);
+    return () => setGuideFullScreen(false);
+  }, []);
   const goTo = () =>
     openTyping({
       title: t("gp.addressTitle"),
@@ -62,7 +69,7 @@ export function GuidePage() {
       </Focusable>
       <div className="qc-guide-view">
         {browser && Container ? (
-          <Container key={info.active} browser={browser} visible={true} external={false} displayURLBar={false} autoFocus={true} hideForModals={true} />
+          <GuideView key={info.active} browser={browser} pageId={info.active} />
         ) : (
           <div className="qc-note qc-muted" style={{ margin: 24 }}>
             {t("gp.nothingOpen")}

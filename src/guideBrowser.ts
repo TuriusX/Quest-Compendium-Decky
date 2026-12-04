@@ -8,9 +8,10 @@
 //
 // These are internal Steam pieces, looked up at runtime. If a Steam update ever changes them, guides fall back
 // to Steam's regular browser instead of breaking.
-import { findModuleExport, Navigation, Router } from "@decky/ui";
+import { findClassModule, findModuleExport, Navigation, Router } from "@decky/ui";
 import { useEffect, useState } from "react";
 import { openInSteamBrowser } from "./browser";
+import { guideAdblock } from "./api";
 
 export const GUIDE_ROUTE = "/quest-compendium/guide";
 const VIEW_NAME = "QuestCompendiumGuide";
@@ -44,6 +45,10 @@ export interface GuideInfo {
   title: string;
   pages: GuidePageInfo[];
   active: number;
+  /** The page shows in the Guides tab itself (not the full-screen page). */
+  here: boolean;
+  /** The full-screen guide page is up (the Guides tab doesn't show the page then: one view, one place). */
+  fullScreen: boolean;
 }
 
 const MAX_PAGES = 3;
@@ -53,6 +58,11 @@ interface Page extends GuidePageInfo {
 let pages: Page[] = [];
 let active = 0;
 let nextId = 1;
+// Pages in the menu (owner, Dec 4 2026: "if it's possible to pull up the sites in the just main part of the app under
+// guides that would be nice too"): a page opened from the Guides tab shows in the tab, filling it; Full screen and answer
+// links use the full-screen page.
+let here = false;
+let fullScreen = false;
 
 // Each game keeps its own last page (owner, Nov 17 2026: aligned with the desktop app's Guides tab). The Guides tab says
 // which game is on (setGuideGame); pages opened then are remembered for it.
@@ -71,12 +81,20 @@ export function setGuideGame(key: string): void {
 
 const snapshot = (): GuideInfo => {
   const a = pages.find((p) => p.id === active);
-  return { open: !!a, url: a?.url ?? "", title: a?.title ?? "", pages: pages.map(({ id, url, title }) => ({ id, url, title })), active };
+  return { open: !!a, url: a?.url ?? "", title: a?.title ?? "", pages: pages.map(({ id, url, title }) => ({ id, url, title })), active, here: here && !!a, fullScreen };
 };
 let info: GuideInfo = snapshot();
 const listeners = new Set<() => void>();
+// Ads are blocked on guide pages (main.py AdBlocker) while any is open.
+let adblockOn = false;
 function changed(): void {
   info = snapshot();
+  if (adblockOn !== pages.length > 0) {
+    adblockOn = pages.length > 0;
+    guideAdblock(adblockOn).catch(() => {
+      /* pages show with their ads */
+    });
+  }
   listeners.forEach((l) => l());
 }
 
@@ -114,6 +132,29 @@ export function getBrowserContainer(): any | null {
     }
   }
   return container;
+}
+
+/**
+ * The class Steam's own web browser gives its page (its layout and on-screen keyboard handling go with it); "" when this
+ * Steam version doesn't have it.
+ */
+let containerClass: string | undefined;
+export function browserContainerClass(): string {
+  if (containerClass === undefined) {
+    try {
+      containerClass = String((findClassModule((m: any) => !!m?.MainBrowserContainer) as any)?.ExternalBrowserContainer || "");
+    } catch {
+      containerClass = "";
+    }
+  }
+  return containerClass;
+}
+
+/** The full-screen page says when it's up (GuidePage mounts and unmounts). */
+export function setGuideFullScreen(on: boolean): void {
+  if (fullScreen === on) return;
+  fullScreen = on;
+  changed();
 }
 
 /** True if this Steam version offers the pieces the guide browser needs. */
@@ -177,7 +218,7 @@ export function openWeb(url: string): void {
  * you were reading stays open; with MAX_PAGES open, the one looked at longest ago makes room. inPlace: the page on
  * screen goes there instead (the guide page's own address box).
  */
-export function openGuide(url: string, opts: { inPlace?: boolean } = {}): void {
+export function openGuide(url: string, opts: { inPlace?: boolean; here?: boolean } = {}): void {
   if (!guideBrowserSupported()) {
     openInSteamBrowser(url);
     return;
@@ -202,17 +243,36 @@ export function openGuide(url: string, opts: { inPlace?: boolean } = {}): void {
   page.title = "";
   active = page.id;
   remember(url);
+  here = !!opts.here && !fullScreen;
   changed();
+  if (here) return;
   Navigation.CloseSideMenus();
   Navigation.Navigate(GUIDE_ROUTE);
 }
 
-/** Show an open page (the Guides tab's Open pages). */
-export function showGuidePage(id: number): void {
+/** Show an open page (the Guides tab's Open pages): in the tab (opts.here), or full screen. */
+export function showGuidePage(id: number, opts: { here?: boolean } = {}): void {
   const page = pages.find((p) => p.id === id);
   if (!page) return;
   pages = [...pages.filter((p) => p !== page), page];
   active = id;
+  here = !!opts.here && !fullScreen;
+  changed();
+  if (here) return;
+  Navigation.CloseSideMenus();
+  Navigation.Navigate(GUIDE_ROUTE);
+}
+
+/** The Guides tab's ◀ Guides: back to the list, the page stays open. */
+export function hideGuideHere(): void {
+  currentGuideBrowser()?.m_browserView?.SetFocus?.(false);
+  here = false;
+  changed();
+}
+
+/** The page in the Guides tab goes full screen. */
+export function guideFullScreen(): void {
+  here = false;
   changed();
   Navigation.CloseSideMenus();
   Navigation.Navigate(GUIDE_ROUTE);
@@ -224,7 +284,10 @@ export function closeGuidePage(id: number, fromPage = false): void {
   if (!page) return;
   pages = pages.filter((p) => p !== page);
   destroyLater(page.browser);
-  if (active === id) active = pages.length ? pages[pages.length - 1].id : 0;
+  if (active === id) {
+    active = pages.length ? pages[pages.length - 1].id : 0;
+    here = false; // closing the page in the tab goes back to the list
+  }
   if (!pages.length) {
     try {
       localStorage.removeItem(lastKey());

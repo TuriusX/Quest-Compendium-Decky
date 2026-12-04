@@ -486,6 +486,16 @@ const CSS = `
 .qc-guide-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: #b9b2d6; padding: 0 6px; }
 .qc-guide-view { flex: 1 1 auto; position: relative; min-height: 0; }
 .qc-guide-view > * { width: 100%; height: 100%; }
+.qc-guide-focus { width: 100%; height: 100%; }
+.qc-guide-focus > * { width: 100% !important; height: 100% !important; }
+/* A page in the Guides tab (GuideHere): a slim bar, then the page filling the rest of the menu. */
+.qc-here { display: flex; flex-direction: column; gap: 8px; padding: 2px 12px 0; }
+.qc-here-bar { display: flex; align-items: center; gap: 6px; }
+.qc-here-bar > button { min-width: 0 !important; width: auto !important; flex: 0 0 auto; padding: 6px 10px !important; font-size: 13px !important; }
+.qc-here-bar > .qc-here-back { background: ${PURPLE} !important; color: #fff !important; }
+.qc-here-bar > .qc-here-icon { padding: 6px 9px !important; display: inline-flex !important; align-items: center; justify-content: center; }
+.qc-here-title { flex: 1 1 auto; min-width: 0; font-size: 12px; color: #b9b2cc; }
+.qc-here-view { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid rgba(168, 127, 251, 0.35); background: #0d0a18; }
 
 /* Guides: favorite sites (2 per row) and external-link marker */
 .qc-site-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; }

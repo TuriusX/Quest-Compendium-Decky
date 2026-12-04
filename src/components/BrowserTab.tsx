@@ -1,12 +1,16 @@
 import { DialogButton, Focusable, PanelSection, PanelSectionRow } from "@decky/ui";
-import { FaChevronRight, FaGlobe, FaPlay, FaSearch, FaStar, FaTimes } from "react-icons/fa";
+import { FaArrowLeft, FaChevronRight, FaExpand, FaGlobe, FaPlay, FaSearch, FaStar, FaTimes } from "react-icons/fa";
 import { openTyping } from "./TypeModal";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getState, guideFind } from "../api";
 import { QcGuidesPanel } from "./QcGuidesPanel";
 import { siteLabel, siteSearchUrl, suggestedSites, webSearchUrl } from "../browser";
 import { useCurrentGame } from "../game";
-import { addressOrSearch, closeGuidePage, guideBrowserSupported, lastGuideUrl, openGuide, removeSaved, resumeGuide, savedGuides, setGuideGame, showGuidePage, useGuideInfo } from "../guideBrowser";
+import {
+  addressOrSearch, closeGuidePage, currentGuideBrowser, guideBrowserSupported, guideFullScreen, hideGuideHere, lastGuideUrl, openGuide, removeSaved,
+  resumeGuide, savedGuides, setGuideGame, showGuidePage, useGuideInfo, type GuideInfo,
+} from "../guideBrowser";
+import { GuideView } from "./GuideView";
 import { getLocale, useT } from "../i18n";
 
 export const DEFAULT_SITES = ["gamefaqs.gamespot.com", "neoseeker.com", "fandom.com", "ign.com", "reddit.com", "youtube.com"];
@@ -18,6 +22,55 @@ const domainOf = (url: string): string => {
     return "";
   }
 };
+
+/**
+ * A page in the Guides tab itself (owner, Dec 4 2026: "pull up the sites in the just main part of the app under guides"):
+ * it fills the tab under a slim bar (◀ Guides back to the list, the page's Back, Full screen, Close). The page stays
+ * open when the menu closes, like the full-screen one.
+ */
+function GuideHere({ guide }: { guide: GuideInfo }) {
+  const t = useT();
+  const browser = currentGuideBrowser();
+  const view = browser?.m_browserView;
+  const ref = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(420);
+  // The page fills the rest of the menu: the menu never scrolls under it (Steam's page view doesn't follow a scroll).
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = ref.current;
+      if (el) setHeight(Math.max(260, Math.floor(window.innerHeight - el.getBoundingClientRect().top - 10)));
+    };
+    fit();
+    const later = setTimeout(fit, 250);
+    window.addEventListener("resize", fit);
+    return () => {
+      clearTimeout(later);
+      window.removeEventListener("resize", fit);
+    };
+  }, []);
+  return (
+    <div className="qc-here">
+      <Focusable className="qc-here-bar" flow-children="horizontal">
+        <DialogButton className="qc-here-back" onClick={hideGuideHere}>
+          ◀ {t("tab.guides")}
+        </DialogButton>
+        <div className="qc-here-title qc-ellipsis">{guide.title || domainOf(guide.url)}</div>
+        <DialogButton className="qc-here-icon" aria-label={t("gp.back")} disabled={!view?.GoBack} onClick={() => view?.GoBack?.()}>
+          <FaArrowLeft />
+        </DialogButton>
+        <DialogButton className="qc-here-icon" aria-label={t("gp.fullScreen")} onClick={guideFullScreen}>
+          <FaExpand />
+        </DialogButton>
+        <DialogButton className="qc-here-icon" aria-label={t("guides.closePage")} onClick={() => closeGuidePage(guide.active)}>
+          <FaTimes />
+        </DialogButton>
+      </Focusable>
+      <div ref={ref} className="qc-here-view" style={{ height }}>
+        {browser ? <GuideView key={guide.active} browser={browser} pageId={guide.active} preferred={false} /> : null}
+      </div>
+    </div>
+  );
+}
 
 /** Guides: favorite guide sites in a guide browser that stays open while you play. */
 export function BrowserTab() {
@@ -59,8 +112,11 @@ export function BrowserTab() {
   }, []);
 
   const typeAddress = () =>
-    openTyping({ title: t("gp.addressTitle"), label: t("gp.addressLabel"), sendLabel: t("gp.go"), onSend: (text) => text.trim() && openGuide(addressOrSearch(text, gameName)) });
+    openTyping({ title: t("gp.addressTitle"), label: t("gp.addressLabel"), sendLabel: t("gp.go"), onSend: (text) => text.trim() && open(addressOrSearch(text, gameName)) });
   const saved = gameName ? savedGuides() : [];
+  // Pages picked here show in the tab (the full-screen page is a button away); answer links still open full screen.
+  const open = (url: string) => openGuide(url, { here: true });
+  if (supported && guide.here && guide.open && !guide.fullScreen) return <GuideHere guide={guide} />;
 
   // A browser for any guide (owner, Dec 4 2026: "I want the guides tab in the decky version to also be a browser so people
   // can bring up their own guides like in the desktop version"): an address box, the open pages, Quest Compendium's guide,
@@ -82,7 +138,7 @@ export function BrowserTab() {
             <Focusable className="qc-suggest" flow-children="vertical">
               {[...guide.pages].reverse().map((p) => (
                 <Focusable key={p.id} className="qc-row2" flow-children="horizontal">
-                  <DialogButton className={`qc-sug${p.id === guide.active ? " qc-sug-on" : ""}`} onClick={() => showGuidePage(p.id)}>
+                  <DialogButton className={`qc-sug${p.id === guide.active ? " qc-sug-on" : ""}`} onClick={() => showGuidePage(p.id, { here: true })}>
                     <FaGlobe className="qc-sug-icon" aria-hidden="true" />
                     <span className="qc-sug-text qc-ellipsis">{p.title || domainOf(p.url)}</span>
                     <FaChevronRight className="qc-sug-go" aria-hidden="true" />
@@ -98,7 +154,7 @@ export function BrowserTab() {
       ) : resumeUrl ? (
         <PanelSection title={t("guides.resumeTitle")}>
           <PanelSectionRow>
-            <DialogButton className="qc-sug" onClick={resumeGuide}>
+            <DialogButton className="qc-sug" onClick={() => (supported ? open(resumeUrl) : resumeGuide())}>
               <FaPlay className="qc-sug-icon" aria-hidden="true" />
               <span className="qc-sug-text qc-ellipsis">{t("guides.resume")} · {domainOf(resumeUrl)}</span>
             </DialogButton>
@@ -117,7 +173,7 @@ export function BrowserTab() {
               <Focusable className="qc-suggest" flow-children="vertical">
                 {saved.map((g) => (
                   <Focusable key={g.url} className="qc-row2" flow-children="horizontal">
-                    <DialogButton className="qc-sug" onClick={() => openGuide(g.url)}>
+                    <DialogButton className="qc-sug" onClick={() => open(g.url)}>
                       <FaStar className="qc-sug-icon" aria-hidden="true" />
                       <span className="qc-sug-text qc-ellipsis">{g.title || domainOf(g.url)}</span>
                       <FaChevronRight className="qc-sug-go" aria-hidden="true" />
@@ -141,7 +197,7 @@ export function BrowserTab() {
           <PanelSectionRow>
             <Focusable className="qc-site-grid" flow-children="grid">
               {suggested.map((s) => (
-                <DialogButton key={s.key} className="qc-tile" onClick={() => openGuide(s.url)}>
+                <DialogButton key={s.key} className="qc-tile" onClick={() => open(s.url)}>
                   {suggestedName(s.key)}
                 </DialogButton>
               ))}
@@ -154,11 +210,11 @@ export function BrowserTab() {
         <PanelSectionRow>
           <Focusable className="qc-site-grid" flow-children="grid">
             {sites.map((d) => (
-              <DialogButton key={d} className="qc-tile" onClick={() => openGuide(siteSearchUrl(d, gameName, ""))}>
+              <DialogButton key={d} className="qc-tile" onClick={() => open(siteSearchUrl(d, gameName, ""))}>
                 {siteLabel(d)}
               </DialogButton>
             ))}
-            <DialogButton className="qc-tile" onClick={() => openGuide(webSearchUrl(gameName, ""))}>
+            <DialogButton className="qc-tile" onClick={() => open(webSearchUrl(gameName, ""))}>
               {t("guides.web")}
             </DialogButton>
           </Focusable>

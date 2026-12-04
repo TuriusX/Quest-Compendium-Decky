@@ -1,0 +1,152 @@
+"""Ad blocking in the guide browser (Dec 4 2026): the REAL backend's AdBlocker against a real Chromium started with
+debugging on, as Steam's browser is. A local page asks for an ad script and a normal one and has an ad box; with the
+blocker attached, the ad request is refused and the box hidden, and YouTube pages are left alone.
+
+    python tests/test_adblock.py        (skips without Chrome / Edge / Chromium)
+"""
+import asyncio, json, os, shutil, socket, subprocess, sys, tempfile, threading, time
+from http.server import HTTPServer, SimpleHTTPRequestHandler
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "fakes"))
+sys.path.insert(0, os.path.join(HERE, ".."))
+import aiohttp
+import main
+
+passed = 0
+
+
+def check(name, ok, detail=""):
+    global passed
+    if ok:
+        passed += 1
+        print("PASS  " + name)
+    else:
+        print("FAIL  " + name + ("   -> " + detail if detail else ""))
+        sys.exitcode = 1
+        os.environ["QC_FAILED"] = "1"
+
+
+# ---- pure parts ----
+check("web pages are blocked, YouTube and Steam's own pages aren't",
+      main.ad_blocked_page("https://gamefaqs.gamespot.com/pc/1-baldurs-gate-3/faqs")
+      and main.ad_blocked_page("https://bg3.wiki/wiki/Main_Page")
+      and not main.ad_blocked_page("https://www.youtube.com/watch?v=x")
+      and not main.ad_blocked_page("https://m.youtube.com/results?q=x")
+      and not main.ad_blocked_page("https://store.steampowered.com/app/1086940")
+      and not main.ad_blocked_page("https://steamloopback.host/index.html")
+      and not main.ad_blocked_page("about:blank"))
+pats = main.ad_block_patterns()
+check("every ad host is blocked with its subdomains", "*://*.doubleclick.net/*" in pats and "*://doubleclick.net/*" in pats and len(pats) == 2 * len(main.AD_HOSTS))
+
+
+def browser_path():
+    for p in (shutil.which("chromium"), shutil.which("chromium-browser"), shutil.which("google-chrome"),
+              r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+              r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"):
+        if p and os.path.exists(p):
+            return p
+    return None
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+PAGE = """<!doctype html><html><head><title>Guide</title></head><body>
+<h1>Walkthrough</h1>
+<ins class="adsbygoogle" style="display:block;width:300px;height:250px"></ins>
+<input id="box" placeholder="Search this guide">
+<script>
+window.__r = {};
+fetch('https://securepubads.g.doubleclick.net/tag/js/gpt.js', {mode: 'no-cors'}).then(() => __r.ad = 'loaded', (e) => __r.ad = 'blocked');
+fetch('/ok.txt').then((r) => r.text()).then((t) => __r.own = t, () => __r.own = 'failed');
+</script></body></html>"""
+
+
+async def cdp_eval(session, ws_url, expr):
+    async with session.ws_connect(ws_url, max_msg_size=0) as ws:
+        await ws.send_str(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": expr, "returnByValue": True}}))
+        async for m in ws:
+            d = json.loads(m.data)
+            if d.get("id") == 1:
+                return d.get("result", {}).get("result", {}).get("value")
+
+
+async def cdp_call(session, ws_url, method, params=None):
+    async with session.ws_connect(ws_url, max_msg_size=0) as ws:
+        await ws.send_str(json.dumps({"id": 1, "method": method, "params": params or {}}))
+        async for m in ws:
+            if json.loads(m.data).get("id") == 1:
+                return
+
+
+async def live_test(exe):
+    site = tempfile.mkdtemp()
+    with open(os.path.join(site, "index.html"), "w") as f:
+        f.write(PAGE)
+    with open(os.path.join(site, "ok.txt"), "w") as f:
+        f.write("ok")
+    web_port, dbg_port = free_port(), free_port()
+    handler = lambda *a: SimpleHTTPRequestHandler(*a, directory=site)
+    httpd = HTTPServer(("127.0.0.1", web_port), handler)
+    SimpleHTTPRequestHandler.log_message = lambda *a: None
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    profile = tempfile.mkdtemp()
+    proc = subprocess.Popen([exe, "--headless=new", f"--remote-debugging-port={dbg_port}", f"--user-data-dir={profile}",
+                             "--no-first-run", "--no-default-browser-check", "--remote-allow-origins=*",
+                             f"http://127.0.0.1:{web_port}/index.html"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    blocker = main.AdBlocker(base=f"http://127.0.0.1:{dbg_port}", interval=0.3)
+    try:
+        async with aiohttp.ClientSession() as http:
+            page = None
+            for _ in range(60):
+                try:
+                    async with http.get(f"http://127.0.0.1:{dbg_port}/json") as r:
+                        ts = await r.json(content_type=None)
+                    page = next((t for t in ts if t.get("type") == "page" and "index.html" in t.get("url", "")), None)
+                    if page:
+                        break
+                except Exception:
+                    pass
+                await asyncio.sleep(0.25)
+            if not page:
+                check("the test browser started", False)
+                return
+            ws_url = page["webSocketDebuggerUrl"]
+            await asyncio.sleep(1.5)
+            before = await cdp_eval(http, ws_url, "JSON.stringify(window.__r)")
+            blocker.start()
+            await asyncio.sleep(1.0)
+            check("the blocker attaches to the web page", len(blocker.sessions) == 1, str(blocker.sessions.keys()))
+            await cdp_call(http, ws_url, "Page.reload")
+            await asyncio.sleep(2.5)
+            after = json.loads(await cdp_eval(http, ws_url, "JSON.stringify(window.__r)") or "{}")
+            hidden = await cdp_eval(http, ws_url, "getComputedStyle(document.querySelector('ins.adsbygoogle')).display")
+            box = await cdp_eval(http, ws_url, "getComputedStyle(document.getElementById('box')).display")
+            check("the ad request is refused (blocked by the client)", after.get("ad") == "blocked", f"before {before}, after {after}")
+            check("the page's own requests still load", after.get("own") == "ok", str(after))
+            check("the empty ad box is hidden, the page's own boxes aren't", hidden == "none" and box != "none", f"{hidden} / {box}")
+            # Stopping lets the page load ads again (nothing left behind).
+            await blocker.stop()
+            await cdp_call(http, ws_url, "Page.reload")
+            await asyncio.sleep(2.5)
+            again = json.loads(await cdp_eval(http, ws_url, "JSON.stringify(window.__r)") or "{}")
+            check("stopped: nothing is blocked any more", again.get("ad") != "blocked" or not after, str(again))
+    finally:
+        await blocker.stop()
+        proc.terminate()
+        httpd.shutdown()
+
+
+exe = browser_path()
+if exe:
+    asyncio.run(live_test(exe))
+else:
+    print("SKIP  no Chrome / Edge / Chromium for the live test")
+print(f"\n{passed} passed")
+sys.exit(1 if os.environ.get("QC_FAILED") else 0)

@@ -180,6 +180,8 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "recap": True,
     # Guide sites shown in the Guides tab (they open in Steam's browser).
     "guide_sites": ["gamefaqs.gamespot.com", "neoseeker.com", "fandom.com", "ign.com", "reddit.com", "youtube.com"],
+    # Ads blocked on guide pages (YouTube's excepted).
+    "guide_adblock": True,
     # Developer override, e.g. "http://192.168.1.20:3000" to test against a local server.
     "api_base": "",
 }
@@ -812,6 +814,182 @@ def funnel_on_open(f: Dict[str, Any], today: str) -> List[str]:
     return out
 
 
+# ---- Ad blocking in the guide browser ---------------------------------------------------------
+# (owner, Dec 4 2026: "the web browser needs an ad blocker"). Steam runs its browser with debugging on (port 8080, which
+# Decky itself uses): while guide pages are open, each web page is told to refuse requests to ad and tracking servers
+# (DevTools Network.setBlockedURLs: the ads never load) and gets a little CSS that hides the empty ad boxes left behind.
+# YouTube is left alone (owner, Nov 16 2026: no YouTube ad blocking), as are Steam's own pages.
+
+CEF_DEBUG_URL = "http://127.0.0.1:8080"
+
+AD_HOSTS = (
+    # Google's ad network
+    "doubleclick.net", "googlesyndication.com", "googleadservices.com", "googletagservices.com", "adservice.google.com",
+    "pagead2.googlesyndication.com", "imasdk.googleapis.com", "fundingchoicesmessages.google.com", "adtrafficquality.google",
+    # Ad exchanges and header bidding
+    "adnxs.com", "adsrvr.org", "amazon-adsystem.com", "rubiconproject.com", "pubmatic.com", "openx.net", "casalemedia.com",
+    "indexww.com", "criteo.com", "criteo.net", "sharethrough.com", "33across.com", "triplelift.com", "3lift.com",
+    "smartadserver.com", "teads.tv", "yieldmo.com", "media.net", "sovrn.com", "lijit.com", "gumgum.com", "districtm.io",
+    "contextweb.com", "bidswitch.net", "adform.net", "adition.com", "improvedigital.com", "smaato.net", "rhythmone.com",
+    "spotxchange.com", "spotx.tv", "springserve.com", "connatix.com", "primis.tech", "aniview.com", "vidazoo.com",
+    "undertone.com", "kargo.com", "onetag-sys.com", "minutemedia-prebid.com", "adkernel.com", "e-planning.net",
+    "yieldlab.net", "adsafeprotected.com", "moatads.com", "doubleverify.com", "flashtalking.com", "serving-sys.com",
+    "sizmek.com", "zemanta.com", "nativo.com", "mgid.com", "revcontent.com", "taboola.com", "outbrain.com",
+    "adthrive.com", "cafemedia.com", "raptive.com", "ezoic.net", "ezodn.com", "mediavine.com", "freestar.io",
+    "freestar.com", "pubnation.com", "venatusmedia.com", "nitropay.com", "playwire.com", "snigelweb.com",
+    "adinplay.com", "adngin.com", "aditude.io", "htlbid.com", "pbxai.com", "adlightning.com", "confiant-integrations.net",
+    "btloader.com", "admiral.com", "getadmiral.com", "ad-delivery.net", "adsco.re", "ads-twitter.com",
+    # Trackers that come with the ads
+    "scorecardresearch.com", "quantserve.com", "quantcount.com", "krxd.net", "bluekai.com", "exelator.com",
+    "demdex.net", "everesttech.net", "rlcdn.com", "agkn.com", "adsymptotic.com", "crwdcntrl.net", "tapad.com",
+    "id5-sync.com", "liadm.com", "permutive.com", "permutive.app", "lotame.com", "zeotap.com", "mathtag.com",
+    "turn.com", "bounceexchange.com", "bouncex.net", "chartbeat.net", "parsely.com", "nr-data.net",
+    "hotjar.com", "mouseflow.com", "fullstory.com", "clarity.ms", "outbrainimg.com", "taboolasyndication.com",
+)
+
+def ad_block_patterns() -> List[str]:
+    """DevTools URL patterns for every ad host and its subdomains."""
+    out: List[str] = []
+    for h in AD_HOSTS:
+        out.append(f"*://{h}/*")
+        out.append(f"*://*.{h}/*")
+    return out
+
+# Empty ad boxes the blocked ads leave (the common ones only: a page's own layout is never touched).
+AD_CSS = (
+    "ins.adsbygoogle,[id^='google_ads_iframe'],[id^='div-gpt-ad'],[id^='gpt-ad'],[data-google-query-id],"
+    "iframe[src*='doubleclick.net'],iframe[src*='googlesyndication.com'],iframe[src*='amazon-adsystem.com'],"
+    "[class*='adthrive'],[id^='taboola'],[class*='taboola'],.OUTBRAIN,[data-ad-slot],[data-ad-unit],[data-adunit],"
+    ".ad-slot,.ad-slot-placeholder,.top-ads-container,.bottom-ads-container,.ad-container,.ad-wrapper,.ad-unit,"
+    "#top_leaderboard,#bottom_leaderboard,.mpu,.leaderboard-ad,.sticky-ad,.adhesion,.ad-banner,.ad-placeholder"
+    "{display:none!important;}"
+)
+AD_CSS_JS = (
+    "(()=>{const add=()=>{if(document.getElementById('qc-ad-css'))return;const s=document.createElement('style');"
+    "s.id='qc-ad-css';s.textContent=" + json.dumps(AD_CSS) + ";(document.head||document.documentElement).appendChild(s);};"
+    "if(document.documentElement)add();else document.addEventListener('DOMContentLoaded',add);})()"
+)
+
+_AD_SKIP = re.compile(
+    r"^https?://([^/?#]*\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com|steampowered\.com|steamcommunity\.com|"
+    r"steamloopback\.host|steamstatic\.com|steamgames\.com|valvesoftware\.com|steamdeck\.com)([:/?#]|$)",
+    re.I,
+)
+
+def ad_blocked_page(url: str) -> bool:
+    """A web page whose ads are blocked: any http(s) page but YouTube's and Steam's own."""
+    return bool(re.match(r"^https?://", url or "", re.I)) and not _AD_SKIP.match(url or "")
+
+
+class AdBlocker:
+    """Watches the browser's pages while guide pages are open (start / stop) and blocks ads on each web page."""
+
+    def __init__(self, base: str = CEF_DEBUG_URL, interval: float = 2.0):
+        self.base = base.rstrip("/")
+        self.interval = interval
+        self.sessions: Dict[str, Dict[str, Any]] = {}
+        self._task: Optional[asyncio.Task] = None
+        self._http: Optional[aiohttp.ClientSession] = None
+        self._next_id = 0
+
+    @property
+    def running(self) -> bool:
+        return bool(self._task and not self._task.done())
+
+    def start(self) -> None:
+        if not self.running:
+            self._task = asyncio.ensure_future(self._run())
+
+    async def stop(self) -> None:
+        if self._task:
+            self._task.cancel()
+            try:
+                await self._task
+            except (asyncio.CancelledError, Exception):
+                pass
+            self._task = None
+        await self._close_all()
+
+    async def _run(self) -> None:
+        try:
+            while True:
+                try:
+                    await self.poll_once()
+                except asyncio.CancelledError:
+                    raise
+                except Exception as e:  # the browser restarting, a page closing: try again next time
+                    decky.logger.debug(f"[adblock] {e}")
+                await asyncio.sleep(self.interval)
+        finally:
+            await self._close_all()
+
+    async def _send(self, s: Dict[str, Any], method: str, params: Optional[Dict[str, Any]] = None) -> None:
+        self._next_id += 1
+        await s["ws"].send_str(json.dumps({"id": self._next_id, "method": method, "params": params or {}}))
+
+    async def _set_blocking(self, s: Dict[str, Any], on: bool) -> None:
+        await self._send(s, "Network.setBlockedURLs", {"urls": ad_block_patterns() if on else []})
+        if on:
+            await self._send(s, "Runtime.evaluate", {"expression": AD_CSS_JS})
+        s["blocking"] = on
+
+    async def poll_once(self) -> None:
+        if self._http is None or self._http.closed:
+            self._http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=5))
+        async with self._http.get(f"{self.base}/json") as r:
+            targets = await r.json(content_type=None)
+        seen = set()
+        for t in targets if isinstance(targets, list) else []:
+            if t.get("type") != "page" or not t.get("webSocketDebuggerUrl"):
+                continue
+            tid, url = str(t.get("id")), str(t.get("url") or "")
+            seen.add(tid)
+            s = self.sessions.get(tid)
+            if s and (s["ws"].closed or (s.get("reader") and s["reader"].done())):
+                self.sessions.pop(tid, None)
+                s = None
+            if s is None:
+                if ad_blocked_page(url):
+                    await self._attach(tid, t["webSocketDebuggerUrl"])
+            elif ad_blocked_page(url) != s["blocking"]:
+                await self._set_blocking(s, ad_blocked_page(url))
+        for tid in [k for k in self.sessions if k not in seen]:
+            s = self.sessions.pop(tid)
+            await self._close(s)
+
+    async def _attach(self, tid: str, ws_url: str) -> None:
+        ws = await self._http.ws_connect(ws_url, max_msg_size=0)
+        s: Dict[str, Any] = {"ws": ws, "blocking": False}
+
+        async def drain() -> None:
+            async for _ in ws:
+                pass
+
+        s["reader"] = asyncio.ensure_future(drain())
+        self.sessions[tid] = s
+        await self._send(s, "Network.enable")
+        await self._send(s, "Page.enable")
+        # Pages loaded from now on get the CSS before their own scripts; the page already there gets it now.
+        await self._send(s, "Page.addScriptToEvaluateOnNewDocument", {"source": AD_CSS_JS})
+        await self._set_blocking(s, True)
+
+    async def _close(self, s: Dict[str, Any]) -> None:
+        try:
+            if s.get("reader"):
+                s["reader"].cancel()
+            await s["ws"].close()
+        except Exception:
+            pass
+
+    async def _close_all(self) -> None:
+        for s in list(self.sessions.values()):
+            await self._close(s)
+        self.sessions.clear()
+        if self._http is not None and not self._http.closed:
+            await self._http.close()
+        self._http = None
+
+
 class Plugin:
     # ---- lifecycle ---------------------------------------------------------------------------
 
@@ -839,9 +1017,12 @@ class Plugin:
         self._quiet_timer: Optional[asyncio.TimerHandle] = None
         if self.state.get("quieted"):
             await self.game_quiet(False)
+        self.adblock = AdBlocker()
 
     async def _unload(self):
         decky.logger.info("Quest Compendium unloading")
+        if getattr(self, "adblock", None):
+            await self.adblock.stop()
         if self.state.get("quieted"):
             await self.game_quiet(False)
 
@@ -1537,6 +1718,14 @@ class Plugin:
         self.state["quieted"] = {}
         self._save()
         return {"ok": True, "restored": back}
+
+    async def guide_adblock(self, on: bool) -> bool:
+        """Guide pages open (on) or all closed: the ad blocker watches the browser's pages only meanwhile."""
+        if on and self.state["settings"].get("guide_adblock", True):
+            self.adblock.start()
+        else:
+            await self.adblock.stop()
+        return self.adblock.running
 
     async def game_quiet(self, on: bool) -> Dict[str, Any]:
         """The game quieter (on) or back to normal: every stream but Steam's own at 30% of its volume, then back exactly.
