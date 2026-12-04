@@ -446,6 +446,19 @@ const CSS = `
 .qc-sug-quiet { background: transparent !important; border-color: transparent !important; color: #b9b2d6 !important; justify-content: center !important; padding: 5px 12px !important; font-size: 12px !important; }
 .qc-sug-quiet .qc-sug-text { flex: 0 0 auto; }
 .qc-sug[disabled], .qc-sug.Disabled { opacity: .5; }
+.qc-sug-on { border-color: rgba(168,127,251,.6) !important; background: rgba(168,127,251,.10) !important; }
+.qc-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qc-sug-address { border-color: rgba(168,127,251,.45) !important; background: rgba(168,127,251,.08) !important; }
+/* A row with a small × beside it (open pages, My guides). */
+.qc-row2 { display: flex; gap: 6px; width: 100%; align-items: stretch; }
+.qc-row2 > .qc-sug { flex: 1 1 auto; width: auto !important; min-width: 0 !important; }
+.qc-x { flex: 0 0 auto; width: 38px !important; min-width: 38px !important; padding: 0 !important; display: flex !important; align-items: center; justify-content: center; border-radius: 10px !important; background: transparent !important; border: 1px solid rgba(255,255,255,.10) !important; color: #b9b2d6 !important; font-size: 12px !important; }
+.qc-x.gpfocus, .qc-x:focus-visible, .qc-x:hover { border-color: #f87171 !important; color: #fecaca !important; background: rgba(248,113,113,.10) !important; }
+/* Site tiles: the same calm look as the suggestion rows. */
+.qc-site-grid > .qc-tile { background: rgba(255,255,255,.035) !important; border: 1px solid rgba(168,127,251,.20) !important; border-radius: 10px !important; color: #e6e1f7 !important; font-weight: 600 !important; box-shadow: none !important; padding: 9px 6px !important; }
+.qc-site-grid > .qc-tile.gpfocus, .qc-site-grid > .qc-tile:focus-visible, .qc-site-grid > .qc-tile:hover { background: rgba(168,127,251,.16) !important; border-color: ${PURPLE} !important; color: #fff !important; }
+.qc-guide-count { flex: 0 0 auto; display: inline-block; padding: 0 7px; border-radius: 9px; background: rgba(168,127,251,.25); color: #e6e1f7; font-size: 11px; }
+.qc-guide-bar > .qc-guide-saved { color: ${GOLD} !important; }
 /* The bottom bars (New, Conversation, Settings): quiet text buttons, not grey boxes. */
 .qc-ghostbar > * { background: transparent !important; color: #b9b2d6 !important; box-shadow: none !important; border: 1px solid transparent !important; }
 .qc-ghostbar > .gpfocus, .qc-ghostbar > *:focus-visible, .qc-ghostbar > *:hover { background: rgba(255,255,255,.06) !important; color: #fff !important; border-color: rgba(168,127,251,.35) !important; }

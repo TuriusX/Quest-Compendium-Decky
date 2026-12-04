@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.4
+- Guides is now a browser: type any guide's address or search, keep up to 3 pages open, and ★ Save your own guides
+  for each game.
+
 ## 0.29.3
 - Go deeper is a big button under every Talk reply. Or just say "tell me more" and it opens the full answer for you.
 - Voice questions no longer cut you off mid-sentence.

@@ -1,4 +1,6 @@
-// The guide browser: a real web page (GameFAQs, Neoseeker, Fandom, ...) that stays alive while you play.
+// The guide browser: real web pages (GameFAQs, Neoseeker, Fandom, your own guides, ...) that stay alive while you play.
+// Up to MAX_PAGES pages open at once (owner, Dec 4 2026: "I want the guides tab in the decky version to also be a browser
+// so people can bring up their own guides like in the desktop version"); each is its own Steam browser view.
 //
 // It uses Steam's own built-in browser component: the plugin creates one browser view and keeps it in memory,
 // then shows it on the plugin's full-screen Guide page. Leaving the page (back to the game) doesn't destroy it,
@@ -29,13 +31,29 @@ export interface SteamBrowser {
   m_browserView?: SteamBrowserView;
 }
 
-export interface GuideInfo {
-  open: boolean;
+export interface GuidePageInfo {
+  id: number;
   url: string;
   title: string;
 }
 
-let browser: SteamBrowser | null = null;
+/** The page on screen (open, url, title) and every open page (up to MAX_PAGES), newest last. */
+export interface GuideInfo {
+  open: boolean;
+  url: string;
+  title: string;
+  pages: GuidePageInfo[];
+  active: number;
+}
+
+const MAX_PAGES = 3;
+interface Page extends GuidePageInfo {
+  browser: SteamBrowser;
+}
+let pages: Page[] = [];
+let active = 0;
+let nextId = 1;
+
 // Each game keeps its own last page (owner, Nov 17 2026: aligned with the desktop app's Guides tab). The Guides tab says
 // which game is on (setGuideGame); pages opened then are remembered for it.
 let gameKey = "";
@@ -50,11 +68,15 @@ const remember = (url: string) => {
 export function setGuideGame(key: string): void {
   gameKey = (key || "").trim().toLowerCase().slice(0, 80);
 }
-let info: GuideInfo = { open: false, url: "", title: "" };
-const listeners = new Set<() => void>();
 
-function setInfo(patch: Partial<GuideInfo>): void {
-  info = { ...info, ...patch };
+const snapshot = (): GuideInfo => {
+  const a = pages.find((p) => p.id === active);
+  return { open: !!a, url: a?.url ?? "", title: a?.title ?? "", pages: pages.map(({ id, url, title }) => ({ id, url, title })), active };
+};
+let info: GuideInfo = snapshot();
+const listeners = new Set<() => void>();
+function changed(): void {
+  info = snapshot();
   listeners.forEach((l) => l());
 }
 
@@ -71,7 +93,8 @@ export function useGuideInfo(): GuideInfo {
   return snap;
 }
 
-export const currentGuideBrowser = (): SteamBrowser | null => browser;
+/** The browser of the page on screen. */
+export const currentGuideBrowser = (): SteamBrowser | null => pages.find((p) => p.id === active)?.browser ?? null;
 
 const mainWindow = (): any => (Router as any)?.WindowStore?.GamepadUIMainWindowInstance;
 
@@ -98,26 +121,43 @@ export function guideBrowserSupported(): boolean {
   return typeof mainWindow()?.CreateBrowserView === "function" && !!getBrowserContainer();
 }
 
-function ensureBrowser(): SteamBrowser | null {
-  if (browser) return browser;
+function newPage(): Page | null {
   try {
-    const created: SteamBrowser | undefined = mainWindow()?.CreateBrowserView(VIEW_NAME);
+    const id = nextId++;
+    const created: SteamBrowser | undefined = mainWindow()?.CreateBrowserView(`${VIEW_NAME}${id}`);
     if (!created || typeof created.LoadURL !== "function") return null;
-    browser = created;
+    const page: Page = { id, url: "", title: "", browser: created };
     const view = created.m_browserView;
     view?.on?.("finished-request", (url: string, title: string) => {
       if (typeof url === "string" && url.startsWith("http")) {
-        setInfo({ url, title: typeof title === "string" ? title : info.title });
-        remember(url);
+        page.url = url;
+        if (typeof title === "string" && title) page.title = title;
+        if (page.id === active) remember(url);
+        changed();
       }
     });
     view?.on?.("set-title", (title: string) => {
-      if (typeof title === "string" && title) setInfo({ title });
+      if (typeof title === "string" && title) {
+        page.title = title;
+        changed();
+      }
     });
-    return browser;
+    pages.push(page);
+    return page;
   } catch {
     return null;
   }
+}
+
+function destroyLater(b: SteamBrowser): void {
+  b.m_browserView?.SetFocus?.(false);
+  setTimeout(() => {
+    try {
+      b.Destroy?.();
+    } catch {
+      /* ignore */
+    }
+  }, 250);
 }
 
 /**
@@ -132,22 +172,68 @@ export function openWeb(url: string): void {
   openGuide(url);
 }
 
-/** Open a guide page in the guide browser (or Steam's browser if unsupported) and show it. */
-export function openGuide(url: string): void {
+/**
+ * Open a page in the guide browser (or Steam's browser if unsupported) and show it. It opens as a new page, so the guide
+ * you were reading stays open; with MAX_PAGES open, the one looked at longest ago makes room. inPlace: the page on
+ * screen goes there instead (the guide page's own address box).
+ */
+export function openGuide(url: string, opts: { inPlace?: boolean } = {}): void {
   if (!guideBrowserSupported()) {
     openInSteamBrowser(url);
     return;
   }
-  const b = ensureBrowser();
-  if (!b) {
+  let page = opts.inPlace ? pages.find((p) => p.id === active) ?? null : null;
+  if (!page) {
+    if (pages.length >= MAX_PAGES) {
+      const oldest = pages.find((p) => p.id !== active) ?? pages[0];
+      pages = pages.filter((p) => p !== oldest);
+      destroyLater(oldest.browser);
+    }
+    page = newPage();
+  }
+  if (!page) {
     openInSteamBrowser(url);
     return;
   }
-  b.LoadURL(url);
-  setInfo({ open: true, url, title: "" });
+  // The page looked at last goes to the end (the oldest is the first to make room).
+  pages = [...pages.filter((p) => p !== page), page];
+  page.browser.LoadURL(url);
+  page.url = url;
+  page.title = "";
+  active = page.id;
   remember(url);
+  changed();
   Navigation.CloseSideMenus();
   Navigation.Navigate(GUIDE_ROUTE);
+}
+
+/** Show an open page (the Guides tab's Open pages). */
+export function showGuidePage(id: number): void {
+  const page = pages.find((p) => p.id === id);
+  if (!page) return;
+  pages = [...pages.filter((p) => p !== page), page];
+  active = id;
+  changed();
+  Navigation.CloseSideMenus();
+  Navigation.Navigate(GUIDE_ROUTE);
+}
+
+/** Close one open page; closing the page on screen shows the next one, or goes back when none is left. */
+export function closeGuidePage(id: number, fromPage = false): void {
+  const page = pages.find((p) => p.id === id);
+  if (!page) return;
+  pages = pages.filter((p) => p !== page);
+  destroyLater(page.browser);
+  if (active === id) active = pages.length ? pages[pages.length - 1].id : 0;
+  if (!pages.length) {
+    try {
+      localStorage.removeItem(lastKey());
+    } catch {
+      /* ignore */
+    }
+  }
+  changed();
+  if (fromPage && !pages.length) Navigation.NavigateBack();
 }
 
 /** The page to offer under "Resume guide": the open one, or this game's last one from a previous session. */
@@ -162,7 +248,7 @@ export function lastGuideUrl(): string | null {
 
 /** Jump back into the open guide exactly where it was (or reopen the last page after a restart). */
 export function resumeGuide(): void {
-  if (browser && info.open) {
+  if (pages.some((p) => p.id === active)) {
     Navigation.CloseSideMenus();
     Navigation.Navigate(GUIDE_ROUTE);
     return;
@@ -171,39 +257,73 @@ export function resumeGuide(): void {
   if (last) openGuide(last);
 }
 
-/** Leave the guide page and go back to the game. The page stays alive for "Resume guide". */
+/** Leave the guide page and go back to the game. The pages stay alive for "Resume guide". */
 export function backToGame(): void {
-  browser?.m_browserView?.SetFocus?.(false);
+  currentGuideBrowser()?.m_browserView?.SetFocus?.(false);
   Navigation.NavigateBack();
 }
 
-/** Close the guide completely. */
+/** Close the page on screen (the guide page's Close). */
 export function closeGuide(): void {
-  const b = browser;
-  browser = null;
-  setInfo({ open: false, url: "", title: "" });
-  try {
-    localStorage.removeItem(lastKey());
-  } catch {
-    /* ignore */
-  }
-  b?.m_browserView?.SetFocus?.(false);
-  Navigation.NavigateBack();
-  setTimeout(() => {
+  if (active) closeGuidePage(active, true);
+  else Navigation.NavigateBack();
+}
+
+/** When the plugin unloads, release the browsers. */
+export function destroyGuideBrowser(): void {
+  for (const p of pages) {
     try {
-      b?.Destroy?.();
+      p.browser.Destroy?.();
     } catch {
       /* ignore */
     }
-  }, 250);
+  }
+  pages = [];
+  active = 0;
 }
 
-/** When the plugin unloads, release the browser. */
-export function destroyGuideBrowser(): void {
+// ---- Saved guides (each game's own list, on this Deck) ----
+
+const SAVED_KEY = "qc-guide-saved";
+export interface SavedGuide {
+  url: string;
+  title: string;
+  at: number;
+}
+const savedKey = () => `${SAVED_KEY}:${gameKey || "-"}`;
+export function savedGuides(): SavedGuide[] {
   try {
-    browser?.Destroy?.();
+    const v = JSON.parse(localStorage.getItem(savedKey()) || "[]");
+    return Array.isArray(v) ? v.filter((g) => g && typeof g.url === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function writeSaved(list: SavedGuide[]): void {
+  try {
+    localStorage.setItem(savedKey(), JSON.stringify(list.slice(0, 30)));
   } catch {
     /* ignore */
   }
-  browser = null;
+  changed();
+}
+export const isSaved = (url: string): boolean => !!url && savedGuides().some((g) => g.url === url);
+/** Save the page on screen to this game's guides, or take it off when it's saved already. */
+export function toggleSaved(): void {
+  const a = pages.find((p) => p.id === active);
+  if (!a?.url) return;
+  const list = savedGuides();
+  writeSaved(list.some((g) => g.url === a.url) ? list.filter((g) => g.url !== a.url) : [{ url: a.url, title: a.title, at: Date.now() }, ...list]);
+}
+export function removeSaved(url: string): void {
+  writeSaved(savedGuides().filter((g) => g.url !== url));
+}
+
+/** What was typed in the address box: an address opens as is, anything else searches the web for it with the game. */
+export function addressOrSearch(typed: string, game: string): string {
+  const s = typed.trim();
+  if (/^https?:\/\//i.test(s)) return s;
+  if (!/\s/.test(s) && /^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(s)) return `https://${s}`;
+  const q = [game, s].filter(Boolean).join(" ");
+  return `https://www.google.com/search?q=${encodeURIComponent(q)}`;
 }
