@@ -1,5 +1,5 @@
 import { DialogButton, Focusable, Navigation, PanelSectionRow, TextField } from "@decky/ui";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import {
   guideAchievements,
   guideArea,
@@ -700,16 +700,19 @@ function AreaPage({ gameKey, slug, game, full, focus }: { gameKey: string; slug:
   const n = (ids: string[]) => ids.filter((id) => done.has(id)).length;
   // The summary box: what this place is and how to get there.
   const infoLines = (info?: QcGuidePage["info"] | null) =>
-    info &&
-    ([
-      ["qcg.infoRegion", info.region],
-      ["qcg.infoLevels", info.levels],
-      ["qcg.infoWay", info.directions ? `${info.directions}${info.coords ? ` (${info.coords})` : ""}` : info.coords],
-      ["qcg.infoConnected", info.connected?.join(", ")],
-      ["qcg.infoQuests", info.quests?.join(" · ")],
-      ["qcg.infoServices", info.services?.join(" · ")],
-      ["qcg.infoEnemies", info.enemyTypes?.join(" · ")],
-    ] as const).map(([k, v]) => (v ? text(k, <><span className="qcg-detail">{t(k)}:</span> {v}</>) : null));
+    info && (
+      <>
+        {([
+          ["qcg.infoRegion", info.region],
+          ["qcg.infoLevels", info.levels],
+          ["qcg.infoWay", info.directions ? `${info.directions}${info.coords ? ` (${info.coords})` : ""}` : info.coords],
+          ["qcg.infoConnected", info.connected?.join(", ")],
+        ] as const).map(([k, v]) => (v ? text(k, <><span className="qcg-detail">{t(k)}:</span> {v}</>) : null))}
+        {listRows("quests", t("qcg.infoQuests"), info.quests?.map(splitEntry), text)}
+        {listRows("services", t("qcg.infoServices"), info.services?.map(splitEntry), text)}
+        {listRows("enemies", t("qcg.infoEnemies"), info.enemyTypes?.map(splitEntry), text)}
+      </>
+    );
   /** Key fights, enemies and shops (site rows carry their kind icon). */
   const fightsBody = (fights: NonNullable<QcGuidePage["fights"]>, icons: boolean) =>
     fights.map((f) =>
@@ -1000,6 +1003,48 @@ function AreaPage({ gameKey, slug, game, full, focus }: { gameKey: string; slug:
   );
 }
 
+// ---- Lists in a page's summary box ----
+// One entry per line, its name in bold (owner, Dec 4 2026, a photo of "Services and people": "just a wall of text and is
+// not very organized"). Each entry is its own row, so the d-pad steps through a long list.
+type ListEntry = { name: string; rest?: string };
+/** An entry cut short when the guide was written ("… (armor hallway left-ha"): back to the last whole word, closed. */
+export function tidyCut(s: string): string {
+  const v = String(s || "").trim();
+  const open = (v.match(/\(/g) || []).length, close = (v.match(/\)/g) || []).length;
+  if (open <= close) return v;
+  const whole = v.replace(/\s+\S*$/, "").replace(/[\s,;:/·-]+$/, "");
+  return `${whole}…)`;
+}
+/** "King Edgar: Gives the Auto Crossbow (Throne room)" → name "King Edgar", the rest after it. */
+export function splitEntry(s: string): ListEntry {
+  const v = tidyCut(s);
+  const m = v.match(/^([^:()]{1,60}):\s+(.+)$/);
+  return m ? { name: m[1].trim(), rest: m[2].trim() } : { name: v };
+}
+function listRows(
+  key: string,
+  label: string,
+  items: ListEntry[] | undefined,
+  text: (k: string | number, children: React.ReactNode) => React.ReactNode,
+): React.ReactNode {
+  const xs = (items || []).filter((x) => x.name);
+  if (!xs.length) return null;
+  return (
+    <Fragment key={key}>
+      <div className="qcg-list-head">{label}</div>
+      {xs.map((x, i) =>
+        text(
+          `${key}-${i}`,
+          <div className="qcg-li">
+            <span className={x.rest ? "qcg-strong" : undefined}>{x.name}</span>
+            {x.rest ? <span className="qcg-detail"> — {x.rest}</span> : null}
+          </div>,
+        ),
+      )}
+    </Fragment>
+  );
+}
+
 // ---- Entity pages (the compendium) ----
 /** A compendium page's summary box (the server's entity and the site's page.json share its shape). */
 function summaryLines(
@@ -1010,18 +1055,18 @@ function summaryLines(
   const sm = summary || {};
   const line = (label: string, v?: string) => (v ? text(label, <><span className="qcg-detail">{label}:</span> {v}</>) : null);
   const named = (label: string, xs?: { name: string; what?: string; where?: string }[]) =>
-    xs?.length ? text(label, <><span className="qcg-detail">{label}:</span> {xs.map((x) => `${x.name}${x.what || x.where ? ` (${x.what || x.where})` : ""}`).join(" · ")}</>) : null;
+    listRows(label, label, xs?.map((x) => ({ name: x.name, rest: tidyCut(x.what || x.where || "") || undefined })), text);
   return (
     <>
       {line(t("qcg.infoRegion"), sm.region)}
       {line(t("qcg.entWhere"), sm.where)}
-      {sm.whereToFind?.length ? text("find", <><span className="qcg-detail">{t("qcg.entFind")}:</span> {sm.whereToFind.map((w) => `${w.when ? `${w.when}: ` : ""}${w.where}`).join(" · ")}</>) : null}
+      {listRows("find", t("qcg.entFind"), sm.whereToFind?.map((w) => (w.when ? { name: w.when, rest: tidyCut(w.where) } : { name: tidyCut(w.where) })), text)}
       {line(t("qcg.infoWay"), sm.gettingThere)}
       {named(t("qcg.shops"), sm.shops)}
-      {line(t("qcg.infoServices"), sm.services?.join(" · "))}
+      {listRows("services", t("qcg.infoServices"), sm.services?.map(splitEntry), text)}
       {named(t("qcg.entThere"), sm.places)}
       {named(t("qcg.entCollectibles"), sm.collectibles)}
-      {sm.quests?.length ? text("quests", <><span className="qcg-detail">{t("qcg.infoQuests")}:</span> {sm.quests.map((q) => `${q.name}${q.chapter ? ` (${q.chapter})` : ""}`).join(" · ")}</>) : null}
+      {listRows("quests", t("qcg.infoQuests"), sm.quests?.map((q) => ({ name: q.name, rest: q.chapter || undefined })), text)}
       {(sm.notes || []).map((n, i) => text(`n${i}`, <>• {n}</>))}
     </>
   );

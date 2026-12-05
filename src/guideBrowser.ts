@@ -8,7 +8,7 @@
 //
 // These are internal Steam pieces, looked up at runtime. If a Steam update ever changes them, guides fall back
 // to Steam's regular browser instead of breaking.
-import { findClassModule, findModuleExport, Navigation, Router } from "@decky/ui";
+import { findClassModule, findModuleExport, findSP, Navigation, Router } from "@decky/ui";
 import { useEffect, useState } from "react";
 import { openInSteamBrowser } from "./browser";
 import { guideAdblock } from "./api";
@@ -162,11 +162,51 @@ export function guideBrowserSupported(): boolean {
   return typeof mainWindow()?.CreateBrowserView === "function" && !!getBrowserContainer();
 }
 
+/**
+ * Where a page is drawn. Steam places a page by the main window's corner, but the quick access menu is its own window
+ * (owner, Dec 4 2026, a photo: the page in the Guides tab showed over the game, left of the menu): a page shown in the
+ * menu is moved by the menu window's place on screen.
+ */
+let boundsOffset = { x: 0, y: 0 };
+function mainDomWindow(): Window | null {
+  const mw = mainWindow();
+  try {
+    return mw?.BrowserWindow ?? mw?.m_BrowserWindow ?? findSP() ?? null;
+  } catch {
+    return null;
+  }
+}
+/** The offset of the window `win` from the main window (0, 0 for the main window itself). */
+export function windowOffset(win: Window | null | undefined, main: Window | null = mainDomWindow()): { x: number; y: number } {
+  if (!win || !main || win === main) return { x: 0, y: 0 };
+  const sx = (win.screenX || 0) - (main.screenX || 0);
+  const sy = (win.screenY || 0) - (main.screenY || 0);
+  // Where the screen position isn't reported, the menu sits on the right edge, full height.
+  const x = sx > 0 ? sx : Math.max(0, (main.innerWidth || 0) - (win.innerWidth || 0));
+  return { x, y: sy > 0 ? sy : 0 };
+}
+/** A page shown in `win` (the quick access menu or the main window): the page is drawn where that window shows it. */
+export function placeGuideIn(win: Window | null | undefined): void {
+  boundsOffset = windowOffset(win);
+}
+function shiftBounds(b: SteamBrowser): void {
+  const v: any = b.m_browserView;
+  if (!v || v.__qcShift || typeof v.SetBounds !== "function") return;
+  try {
+    const own = v.SetBounds.bind(v);
+    v.SetBounds = (x: number, y: number, w: number, h: number) => own(x + boundsOffset.x, y + boundsOffset.y, w, h);
+    v.__qcShift = true;
+  } catch {
+    /* drawn where Steam puts it */
+  }
+}
+
 function newPage(): Page | null {
   try {
     const id = nextId++;
     const created: SteamBrowser | undefined = mainWindow()?.CreateBrowserView(`${VIEW_NAME}${id}`);
     if (!created || typeof created.LoadURL !== "function") return null;
+    shiftBounds(created);
     const page: Page = { id, url: "", title: "", browser: created };
     const view = created.m_browserView;
     view?.on?.("finished-request", (url: string, title: string) => {
@@ -382,11 +422,13 @@ export function removeSaved(url: string): void {
   writeSaved(savedGuides().filter((g) => g.url !== url));
 }
 
-/** What was typed in the address box: an address opens as is, anything else searches the web for it with the game. */
-export function addressOrSearch(typed: string, game: string): string {
+/**
+ * What was typed in the address box: an address opens as is, anything else is a regular web search for just those words
+ * (owner, Dec 4 2026: "I also don't need the web browser to search based on the game that's playing").
+ */
+export function addressOrSearch(typed: string): string {
   const s = typed.trim();
   if (/^https?:\/\//i.test(s)) return s;
   if (!/\s/.test(s) && /^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(s)) return `https://${s}`;
-  const q = [game, s].filter(Boolean).join(" ");
-  return `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+  return `https://www.google.com/search?q=${encodeURIComponent(s)}`;
 }

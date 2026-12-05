@@ -11,6 +11,7 @@ import {
   resumeGuide, savedGuides, setGuideGame, showGuidePage, useGuideInfo, type GuideInfo,
 } from "../guideBrowser";
 import { GuideView } from "./GuideView";
+import { useQuickAccessVisible } from "@decky/api";
 import { getLocale, useT } from "../i18n";
 
 export const DEFAULT_SITES = ["gamefaqs.gamespot.com", "neoseeker.com", "fandom.com", "ign.com", "reddit.com", "youtube.com"];
@@ -32,6 +33,8 @@ function GuideHere({ guide }: { guide: GuideInfo }) {
   const t = useT();
   const browser = currentGuideBrowser();
   const view = browser?.m_browserView;
+  // Shown only while the menu is open (the page isn't left over the game when the menu closes).
+  const menuOpen = useQuickAccessVisible();
   const ref = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(420);
   // The page fills the rest of the menu: the menu never scrolls under it (Steam's page view doesn't follow a scroll).
@@ -66,7 +69,7 @@ function GuideHere({ guide }: { guide: GuideInfo }) {
         </DialogButton>
       </Focusable>
       <div ref={ref} className="qc-here-view" style={{ height }}>
-        {browser ? <GuideView key={guide.active} browser={browser} pageId={guide.active} preferred={false} /> : null}
+        {browser ? <GuideView key={guide.active} browser={browser} pageId={guide.active} preferred={false} visible={menuOpen} /> : null}
       </div>
     </div>
   );
@@ -112,7 +115,7 @@ export function BrowserTab() {
   }, []);
 
   const typeAddress = () =>
-    openTyping({ title: t("gp.addressTitle"), label: t("gp.addressLabel"), sendLabel: t("gp.go"), onSend: (text) => text.trim() && open(addressOrSearch(text, gameName)) });
+    openTyping({ title: t("gp.addressTitle"), label: t("gp.addressLabel"), sendLabel: t("gp.go"), onSend: (text) => text.trim() && open(addressOrSearch(text)) });
   const saved = gameName ? savedGuides() : [];
   // Pages picked here show in the tab (the full-screen page is a button away); answer links still open full screen.
   const open = (url: string) => openGuide(url, { here: true });

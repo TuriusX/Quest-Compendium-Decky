@@ -260,6 +260,11 @@ const CSS = `
 .qcg-done .qcg-check-text { opacity: 0.55; text-decoration: line-through; }
 .qcg-strong { font-weight: 700; color: #f4f1ff; }
 .qcg-detail { color: #cfc8ea; }
+/* Lists in a summary box (services and people, quests, ...): a small heading, then one entry per row. */
+.qcg-list-head { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #a98ef5; padding: 8px 6px 2px; }
+.qcg-full .qcg-list-head { font-size: 14px; }
+.qcg-li { padding-left: 12px; text-indent: -12px; }
+.qcg-li::before { content: "• "; color: #a98ef5; }
 .qcg-tag { margin-left: 8px; font-size: 12px; font-weight: 800; color: #fbbf24; }
 .qcg-nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 24px; }
 .qc-page-head { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
@@ -486,6 +491,7 @@ const CSS = `
 .qc-guide-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: #b9b2d6; padding: 0 6px; }
 .qc-guide-view { flex: 1 1 auto; position: relative; min-height: 0; }
 .qc-guide-view > * { width: 100%; height: 100%; }
+.qc-guide-place { width: 100%; height: 100%; }
 .qc-guide-focus { width: 100%; height: 100%; }
 .qc-guide-focus > * { width: 100% !important; height: 100% !important; }
 /* A page in the Guides tab (GuideHere): a slim bar, then the page filling the rest of the menu. */

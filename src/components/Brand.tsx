@@ -1,5 +1,5 @@
 import { DialogButton, Focusable, Navigation } from "@decky/ui";
-import { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useT } from "../i18n";
 import { LOGO } from "../theme";
 
@@ -15,9 +15,9 @@ export function BookIcon() {
   );
 }
 
-export function Logo({ size }: { size: number }) {
+export function Logo({ size, style }: { size: number | string; style?: CSSProperties }) {
   // Offline the logo can't load: hide it rather than show a broken image.
-  return <img className="qc-logo" src={LOGO} width={size} height={size} alt="" onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }} />;
+  return <img className="qc-logo" src={LOGO} width={size} height={size} style={style} alt="" onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }} />;
 }
 
 /** Header used on the full-screen pages: logo, title, optional subtitle, Back button, and any extra actions. */

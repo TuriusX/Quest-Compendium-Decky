@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.29.6
+- Pages in the Guides tab stay inside the menu and hide when it closes.
+- The address box searches just the words you type.
+- Guide lists (services and people, quests, shops) show one entry per line.
+- A bigger logo next to the name.
+
 ## 0.29.5
 - Guide pages open right in the Guides tab (Full screen is one tap away).
 - Typing into a page's search boxes works with the on-screen keyboard.

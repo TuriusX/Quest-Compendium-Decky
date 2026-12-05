@@ -34,8 +34,14 @@ export default definePlugin(() => {
     name: "Quest Compendium",
     titleView: (
       <div className={staticClasses.Title} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <Logo size={22} />
-        Quest Compendium
+        {/* The logo as tall as the name's two lines (owner, Dec 4 2026: "make the quest compendium icon there bigger so
+            it is in line with the name next to it"). */}
+        <Logo size="2.1em" style={{ width: "2.1em", height: "2.1em", flexShrink: 0 }} />
+        <span style={{ lineHeight: 1.05 }}>
+          Quest
+          <br />
+          Compendium
+        </span>
       </div>
     ),
     content: <QuickAccessPanel />,

@@ -6,7 +6,6 @@ import { GuideView } from "./GuideView";
 import { useT } from "../i18n";
 import { ThemeStyle } from "../theme";
 import { openTyping } from "./TypeModal";
-import { currentGame } from "../game";
 
 const domainOf = (url: string): string => {
   try {
@@ -37,7 +36,7 @@ export function GuidePage() {
       title: t("gp.addressTitle"),
       label: t("gp.addressLabel"),
       sendLabel: t("gp.go"),
-      onSend: (text) => text.trim() && openGuide(addressOrSearch(text, currentGame()?.name ?? ""), { inPlace: true }),
+      onSend: (text) => text.trim() && openGuide(addressOrSearch(text), { inPlace: true }),
     });
 
   return (
