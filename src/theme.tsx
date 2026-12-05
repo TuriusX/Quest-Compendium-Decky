@@ -388,6 +388,12 @@ const CSS = `
 .qc-head { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 10px; border-radius: 8px;
   background: linear-gradient(135deg, rgba(168,127,251,.16), rgba(168,127,251,.04)); border: 1px solid rgba(168,127,251,.32); }
 .qc-head-text { flex: 1 1 auto; min-width: 0; }
+/* The game's box art (owner, Dec 4 2026: "show the box art like the desktop app does"), and the same art blurred faintly
+   behind the card. */
+.qc-head { position: relative; overflow: hidden; }
+.qc-head > *:not(.qc-head-bg) { position: relative; z-index: 1; }
+.qc-head-bg { position: absolute; inset: -16px; z-index: 0; background-size: cover; background-position: center; filter: blur(14px) saturate(1.15); opacity: 0.3; pointer-events: none; }
+.qc-head-art { flex: 0 0 auto; width: 36px; height: 54px; object-fit: cover; border-radius: 5px; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 2px 8px rgba(0,0,0,.45); background: rgba(0,0,0,.3); }
 .qc-head-game { font-size: 14px; font-weight: 700; color: #f4f1ff; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qc-head-sub { font-size: 11.5px; color: #b9b2d6; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .qc-head > .qc-chip { flex: 0 0 auto; white-space: nowrap; font-variant-numeric: tabular-nums; }

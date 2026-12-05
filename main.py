@@ -2425,6 +2425,28 @@ class Plugin:
         lang = str(lang or "").lower()
         return f"lang={lang}" if lang in ("es", "pt", "de", "fr", "ru", "ja", "ko", "zh") else ""
 
+    async def game_art(self, name: str) -> Dict[str, Any]:
+        """Box art for a game known only by name (an emulated or streamed game; owner, Dec 4 2026: "show the box art
+        like the desktop app does"): the server's all-games search (IGDB + Steam), the exact name first. A Steam app id
+        when the game is on Steam (its library art), else IGDB's cover. Kept for the session."""
+        n = str(name or "").strip()[:80]
+        if not n:
+            return {"ok": False}
+        cache = self.__dict__.setdefault("_art_cache", {})
+        k = n.lower()
+        if k in cache:
+            return {"ok": True, **cache[k]}
+        token, _guest, _notice = await self._bearer()
+        status, data = await self._http("GET", f"/api/steam/search?q={quote(n)}", token=token, timeout_s=GUIDE_TIMEOUT_S)
+        if status != 200:
+            return {"ok": False}
+        games = [g for g in (data.get("games") or []) if isinstance(g, dict)]
+        norm = lambda v: re.sub(r"[^a-z0-9]+", "", str(v or "").lower())
+        pick = next((g for g in games if norm(g.get("name")) == norm(n)), games[0] if games else None)
+        out = {"appId": int(pick.get("appId") or 0), "art": str(pick.get("headerImage") or "")[:400]} if pick else {"appId": 0, "art": ""}
+        cache[k] = out
+        return {"ok": True, **out}
+
     async def guide_find(self, game: str, lang: str = "") -> Dict[str, Any]:
         """The guide for a game by its name (the running Steam game), or ok with key None if there isn't one."""
         name = str(game or "").strip()[:160]

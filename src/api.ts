@@ -255,6 +255,8 @@ export interface ScreenshotTest {
 export const getState = callable<[], PluginState>("get_state");
 /** Guide pages are open (on) or all closed: the backend blocks ads on them meanwhile. */
 export const guideAdblock = callable<[on: boolean], boolean>("guide_adblock");
+/** Box art for a game known by name (an emulated or streamed game): a Steam app id or IGDB's cover. */
+export const gameArt = callable<[name: string], { ok: boolean; appId?: number; art?: string }>("game_art");
 export const saveSettings = callable<[patch: Partial<Settings>], boolean>("save_settings");
 export const getQuota = callable<[tz?: string], QuotaResult>("get_quota");
 /** Today's Premium offers for this player: the monthly free trial if they can still have one, the holiday deal on yearly. */

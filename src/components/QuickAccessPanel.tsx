@@ -48,6 +48,7 @@ import { DeckFacts } from "./DeckFacts";
 import { askVoicePress, askVoiceSend, setAskSender, useAskVoice } from "../askVoice";
 import { GamepadButton } from "@decky/ui";
 import { useQuickAccessVisible } from "@decky/api";
+import { GameArt } from "./GameArt";
 
 // How long an answer usually takes (seconds), for the working state's bar: a guide, not a promise.
 const TYPICAL_S: Record<AnswerModel, number> = { pro: 25, fast: 8 };
@@ -455,6 +456,7 @@ export function QuickAccessPanel() {
   const header = (
     <PanelSectionRow>
       <div className="qc-head">
+        <GameArt game={game} />
         <div className="qc-head-text">
           <div className="qc-head-game">{game?.ask ? t("game.whichGame") : game ? game.name : t("card.noGame")}</div>
           <div className="qc-head-sub">
