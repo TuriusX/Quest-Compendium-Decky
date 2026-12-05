@@ -118,6 +118,33 @@ export async function installWithDecky(url: string, version: string): Promise<bo
   }
 }
 
+/**
+ * After an update the panel shows the new version by itself (owner, Dec 4 2026: "when you update it in the app you have
+ * to back out and go back in for the update to show"). Decky keeps showing the plugin it had open (the old copy) until
+ * the player backs out; so when this copy loads while its panel is open, it opens its own panel again once Decky has
+ * it in its list. Decky's state isn't a public API: anything missing and nothing happens (backing out still works).
+ */
+export function showThisVersionIfOpen(name = "Quest Compendium"): void {
+  let tries = 0;
+  const tick = () => {
+    try {
+      const st = (window as any).DeckyPluginLoader?.deckyState;
+      const s = st?.publicState?.();
+      if (!s || s.activePlugin?.name !== name) return; // our panel isn't open: nothing to do
+      const now = (s.plugins || []).find((p: any) => p?.name === name);
+      if (now && now !== s.activePlugin) {
+        st.setActivePlugin(name);
+        return;
+      }
+    } catch {
+      return;
+    }
+    // Decky adds this copy to its list just after loading it.
+    if (++tries < 40) window.setTimeout(tick, 250);
+  };
+  window.setTimeout(tick, 0);
+}
+
 /** "Not now": hide the notice until a newer version than this one comes out. */
 export function dismissUpdate(version: string): void {
   try {

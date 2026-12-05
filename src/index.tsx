@@ -13,7 +13,7 @@ import { READER_ROUTE, ReaderPage } from "./components/ReaderPage";
 import { PICTURE_ROUTE, PicturePage } from "./components/PicturePage";
 import { destroyGuideBrowser, GUIDE_ROUTE } from "./guideBrowser";
 import { ANSWER_ROUTE, SETTINGS_ROUTE } from "./routes";
-import { startUpdateChecks, stopUpdateChecks } from "./update";
+import { showThisVersionIfOpen, startUpdateChecks, stopUpdateChecks } from "./update";
 
 const ROUTES: [string, () => ReactElement][] = [
   [ANSWER_ROUTE, AnswerPage],
@@ -29,6 +29,7 @@ export default definePlugin(() => {
   for (const [path, page] of ROUTES) routerHook.addRoute(path, page, { exact: true });
   // "Update available": check the latest release now and every few hours (silent when offline).
   startUpdateChecks();
+  showThisVersionIfOpen();
 
   return {
     name: "Quest Compendium",
