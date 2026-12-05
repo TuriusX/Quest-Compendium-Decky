@@ -1,6 +1,7 @@
 """From install to first question (main.py funnel_init / funnel_on_open / Plugin.funnel_step): the install's record,
 the steps the panel opening sends, and each step sent once, with the linked account's token only."""
-import asyncio, os, sys, tempfile
+import asyncio
+import time, os, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "fakes"))
@@ -33,7 +34,7 @@ check("a later day: returned", main.funnel_on_open(f, "2026-12-06") == ["returne
 # The backend sends each step once; the token only for a linked account.
 class FakePlugin(main.Plugin):
     def __init__(self, auth=None):
-        self.state = {"funnel": {"id": "00000000-0000-4000-8000-000000000001", "first": "2026-12-04", "existing": False, "steps": {}}, "auth": auth}
+        self.state = {"funnel": {"id": "00000000-0000-4000-8000-000000000001", "first": time.strftime("%Y-%m-%d"), "existing": False, "steps": {}}, "auth": auth}  # today: the clock is real here
         self._funnel_sending = set()
         self.sent = []
     async def _http(self, method, path, *, body=None, token=None, timeout_s=0):
