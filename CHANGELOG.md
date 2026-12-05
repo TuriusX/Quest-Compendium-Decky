@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.29.10
+- Getting ready for something new.
+
 ## 0.29.9
 - Tapping a text box in a page in the Guides tab now opens it full screen for typing.
 
