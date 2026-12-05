@@ -36,6 +36,10 @@ check("web pages are blocked, YouTube and Steam's own pages aren't",
       and not main.ad_blocked_page("https://store.steampowered.com/app/1086940")
       and not main.ad_blocked_page("https://steamloopback.host/index.html")
       and not main.ad_blocked_page("about:blank"))
+check("watched pages: any web page incl. YouTube (zoom, typing), never Steam's own interface",
+      main.watched_page("https://www.youtube.com/results?q=x") and main.watched_page("https://bg3.wiki/")
+      and not main.watched_page("https://steamloopback.host/index.html") and not main.watched_page("https://store.steampowered.com/")
+      and not main.watched_page("about:blank"))
 pats = main.ad_block_patterns()
 check("every ad host is blocked with its subdomains", "*://*.doubleclick.net/*" in pats and "*://doubleclick.net/*" in pats and len(pats) == 2 * len(main.AD_HOSTS))
 
@@ -100,7 +104,12 @@ async def live_test(exe):
     proc = subprocess.Popen([exe, "--headless=new", f"--remote-debugging-port={dbg_port}", f"--user-data-dir={profile}",
                              "--no-first-run", "--no-default-browser-check", "--remote-allow-origins=*",
                              f"http://127.0.0.1:{web_port}/index.html"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    blocker = main.AdBlocker(base=f"http://127.0.0.1:{dbg_port}", interval=0.3)
+    typed = []
+
+    async def on_typing(url):
+        typed.append(url)
+
+    blocker = main.AdBlocker(base=f"http://127.0.0.1:{dbg_port}", interval=0.3, on_typing=on_typing)
     try:
         async with aiohttp.ClientSession() as http:
             page = None
@@ -147,6 +156,22 @@ async def live_test(exe):
             back_reloaded = await zoom()
             check("the Guides tab's zoom: now, on the next page, and back to 1 (also on the next page)",
                   now == "0.7" and reloaded == "0.7" and back == "" and back_reloaded == "", f"{now!r} {reloaded!r} {back!r} {back_reloaded!r}")
+            # A text box tapped says so (the Guides tab then goes full screen for typing); one a page focuses itself doesn't.
+            await cdp_eval(http, ws_url, "document.getElementById('box').focus(), 1")
+            await asyncio.sleep(0.6)
+            by_page = list(typed)
+            await cdp_eval(http, ws_url, "document.getElementById('box').blur(), 1")
+            r = json.loads(await cdp_eval(http, ws_url, "JSON.stringify(document.getElementById('box').getBoundingClientRect())"))
+            x, y = r["x"] + 10, r["y"] + r["height"] / 2
+            for kind in ("mousePressed", "mouseReleased"):
+                await cdp_call(http, ws_url, "Input.dispatchMouseEvent", {"type": kind, "x": x, "y": y, "button": "left", "clickCount": 1})
+            await asyncio.sleep(0.6)
+            check("a tapped text box is reported (with the page), a box the page focuses by itself isn't",
+                  by_page == [] and len(typed) == 1 and "index.html" in typed[0], f"{by_page} / {typed}")
+            await cdp_eval(http, ws_url, "window.__f = 0; document.getElementById('box').addEventListener('focus', () => __f++), 1")
+            again_ok = await blocker.refocus()
+            await asyncio.sleep(0.4)
+            check("full screen: the box is focused again", again_ok and await cdp_eval(http, ws_url, "__f") == 1, str(again_ok))
             # Stopping lets the page load ads again (nothing left behind).
             await blocker.stop()
             await cdp_call(http, ws_url, "Page.reload")

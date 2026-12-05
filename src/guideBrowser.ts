@@ -11,7 +11,7 @@
 import { findClassModule, findModuleExport, findSP, Navigation, Router } from "@decky/ui";
 import { useEffect, useState } from "react";
 import { openInSteamBrowser } from "./browser";
-import { guideAdblock, guideZoom } from "./api";
+import { guideAdblock, guideRefocus, guideZoom } from "./api";
 
 export const GUIDE_ROUTE = "/quest-compendium/guide";
 const VIEW_NAME = "QuestCompendiumGuide";
@@ -359,6 +359,17 @@ export function guideFullScreen(): void {
   changed();
   Navigation.CloseSideMenus();
   Navigation.Navigate(GUIDE_ROUTE);
+}
+
+/**
+ * A text box tapped in the page in the Guides tab: typing happens full screen (owner, Dec 4 2026, a photo: "You may need to
+ * have it go full screen during typing because this happens and it basically just crashes the app"; the on-screen
+ * keyboard pushed the page out of the menu). The box is focused again there, so the keyboard comes back up.
+ */
+export function typeFullScreen(): void {
+  if (!here || fullScreen) return;
+  guideFullScreen();
+  setTimeout(() => void guideRefocus().catch(() => {}), 900);
 }
 
 /** Close one open page; closing the page on screen shows the next one, or goes back when none is left. */

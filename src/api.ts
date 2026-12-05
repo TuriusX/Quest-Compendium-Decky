@@ -257,6 +257,8 @@ export const getState = callable<[], PluginState>("get_state");
 export const guideAdblock = callable<[on: boolean], boolean>("guide_adblock");
 /** The guide pages' zoom (main.py AdBlocker.set_zoom): smaller in the Guides tab, 1 in full screen. */
 export const guideZoom = callable<[zoom: number], boolean>("guide_zoom");
+/** After going full screen for typing: the tapped text box is focused again (main.py AdBlocker.refocus). */
+export const guideRefocus = callable<[], boolean>("guide_refocus");
 /** Box art for a game known by name (an emulated or streamed game): a Steam app id or IGDB's cover. */
 export const gameArt = callable<[name: string], { ok: boolean; appId?: number; art?: string }>("game_art");
 export const saveSettings = callable<[patch: Partial<Settings>], boolean>("save_settings");

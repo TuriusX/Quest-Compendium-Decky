@@ -892,15 +892,46 @@ def ad_blocked_page(url: str) -> bool:
     return bool(re.match(r"^https?://", url or "", re.I)) and not _AD_SKIP.match(url or "")
 
 
+_STEAM_OWN = re.compile(
+    r"^https?://([^/?#]*\.)?(steampowered\.com|steamcommunity\.com|steamloopback\.host|steamstatic\.com|steamgames\.com|"
+    r"valvesoftware\.com|steamdeck\.com)([:/?#]|$)",
+    re.I,
+)
+
+
+def watched_page(url: str) -> bool:
+    """A web page the guide browser watches (its zoom, typing; ads only where ad_blocked_page): any http(s) page but
+    Steam's own (its own interface is never touched)."""
+    return bool(re.match(r"^https?://", url or "", re.I)) and not _STEAM_OWN.match(url or "")
+
+
+# A text box tapped or clicked in a page (not one a page focuses by itself as it loads): the page tells the plugin, which
+# shows it full screen for typing (owner, Dec 4 2026, a photo: the on-screen keyboard coming up pushed the page in the
+# Guides tab out of the menu and "basically just crashes the app").
+TYPING_BINDING = "__qcTyping"
+TYPING_JS = (
+    "(()=>{if(window.__qcTypeWatch)return;window.__qcTypeWatch=1;let at=0;const u=()=>{at=Date.now();};"
+    "for(const e of ['pointerdown','mousedown','touchstart','keydown'])addEventListener(e,u,true);"
+    "const ed=t=>!!t&&(t.isContentEditable||t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&"
+    "!/^(button|submit|reset|checkbox|radio|range|color|file|image|hidden)$/i.test(t.type||'')));"
+    "addEventListener('focusin',e=>{if(ed(e.target)&&Date.now()-at<1500&&typeof window." + TYPING_BINDING + "==='function')"
+    "try{window." + TYPING_BINDING + "(location.href);}catch(_){}},true);})()"
+)
+# Typing goes on in full screen: the text box is focused again there, so the keyboard comes back up.
+REFOCUS_JS = "(()=>{const a=document.activeElement;if(a&&a!==document.body){a.blur();a.focus();}})()"
+
+
 class AdBlocker:
     """Watches the browser's pages while guide pages are open (start / stop): blocks ads on each web page (when the
-    setting is on) and shows them at the Guides tab's zoom."""
+    setting is on), shows them at the Guides tab's zoom, and says when a text box is tapped (on_typing)."""
 
-    def __init__(self, base: str = CEF_DEBUG_URL, interval: float = 2.0):
+    def __init__(self, base: str = CEF_DEBUG_URL, interval: float = 2.0, on_typing=None):
         self.base = base.rstrip("/")
         self.interval = interval
         self.block = True
         self.zoom = 1.0
+        self.on_typing = on_typing
+        self.typed_in: Optional[str] = None
         self.sessions: Dict[str, Dict[str, Any]] = {}
         self._task: Optional[asyncio.Task] = None
         self._http: Optional[aiohttp.ClientSession] = None
@@ -984,26 +1015,31 @@ class AdBlocker:
                 self.sessions.pop(tid, None)
                 s = None
             if s is None:
-                if ad_blocked_page(url):
-                    await self._attach(tid, t["webSocketDebuggerUrl"])
+                if watched_page(url):
+                    await self._attach(tid, t["webSocketDebuggerUrl"], url)
             elif (self.block and ad_blocked_page(url)) != s["blocking"]:
                 await self._set_blocking(s, self.block and ad_blocked_page(url))
         for tid in [k for k in self.sessions if k not in seen]:
             s = self.sessions.pop(tid)
             await self._close(s)
 
-    async def _attach(self, tid: str, ws_url: str) -> None:
+    async def _attach(self, tid: str, ws_url: str, url: str = "") -> None:
         ws = await self._http.ws_connect(ws_url, max_msg_size=0)
         s: Dict[str, Any] = {"ws": ws, "blocking": False}
 
         async def drain() -> None:
-            # Replies are only read for the zoom script's id (to replace it when the zoom changes).
+            # Read: the zoom script's id (to replace it when the zoom changes) and the page saying a text box was tapped.
             async for msg in ws:
                 try:
-                    if s.get("zoom_call") and msg.type == aiohttp.WSMsgType.TEXT:
-                        d = json.loads(msg.data)
-                        if d.get("id") == s["zoom_call"]:
-                            s["zoom_script"] = (d.get("result") or {}).get("identifier")
+                    if msg.type != aiohttp.WSMsgType.TEXT:
+                        continue
+                    d = json.loads(msg.data)
+                    if s.get("zoom_call") and d.get("id") == s["zoom_call"]:
+                        s["zoom_script"] = (d.get("result") or {}).get("identifier")
+                    elif d.get("method") == "Runtime.bindingCalled" and (d.get("params") or {}).get("name") == TYPING_BINDING:
+                        self.typed_in = tid
+                        if self.on_typing:
+                            await self.on_typing(str((d.get("params") or {}).get("payload") or ""))
                 except Exception:
                     pass
 
@@ -1011,11 +1047,23 @@ class AdBlocker:
         self.sessions[tid] = s
         await self._send(s, "Network.enable")
         await self._send(s, "Page.enable")
+        await self._send(s, "Runtime.enable")
         # Pages loaded from now on get the CSS before their own scripts; the page already there gets it now.
-        if self.block:
+        if self.block and ad_blocked_page(url):
             await self._send(s, "Page.addScriptToEvaluateOnNewDocument", {"source": AD_CSS_JS})
             await self._set_blocking(s, True)
         await self._set_zoom(s)
+        await self._send(s, "Runtime.addBinding", {"name": TYPING_BINDING})
+        await self._send(s, "Page.addScriptToEvaluateOnNewDocument", {"source": TYPING_JS})
+        await self._send(s, "Runtime.evaluate", {"expression": TYPING_JS})
+
+    async def refocus(self) -> bool:
+        """The page a text box was tapped in focuses it again (now full screen, so the keyboard comes back up)."""
+        s = self.sessions.get(self.typed_in or "")
+        if not s:
+            return False
+        await self._send(s, "Runtime.evaluate", {"expression": REFOCUS_JS})
+        return True
 
     async def _close(self, s: Dict[str, Any]) -> None:
         try:
@@ -1061,7 +1109,7 @@ class Plugin:
         self._quiet_timer: Optional[asyncio.TimerHandle] = None
         if self.state.get("quieted"):
             await self.game_quiet(False)
-        self.adblock = AdBlocker()
+        self.adblock = AdBlocker(on_typing=lambda url: decky.emit("qc_guide_typing", {"url": url[:500]}))
 
     async def _unload(self):
         decky.logger.info("Quest Compendium unloading")
@@ -1772,6 +1820,14 @@ class Plugin:
         else:
             await self.adblock.stop()
         return self.adblock.running
+
+    async def guide_refocus(self) -> bool:
+        """After going full screen for typing: the text box focused again."""
+        try:
+            return await self.adblock.refocus()
+        except Exception as e:
+            decky.logger.debug(f"[typing] {e}")
+            return False
 
     async def guide_zoom(self, zoom: float) -> bool:
         """The guide pages' zoom: smaller in the Guides tab, 1 in full screen."""

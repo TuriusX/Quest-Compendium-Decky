@@ -9,10 +9,10 @@ import { useCurrentGame } from "../game";
 import {
   addressOrSearch, closeGuidePage, currentGuideBrowser, guideBrowserSupported, guideFullScreen, guideMenuZoom, guideZoomHere, hideGuideHere, lastGuideUrl,
   nextGuideZoom, openGuide, removeSaved,
-  resumeGuide, savedGuides, setGuideGame, showGuidePage, useGuideInfo, type GuideInfo,
+  resumeGuide, savedGuides, setGuideGame, showGuidePage, typeFullScreen, useGuideInfo, type GuideInfo,
 } from "../guideBrowser";
 import { GuideView } from "./GuideView";
-import { useQuickAccessVisible } from "@decky/api";
+import { addEventListener, removeEventListener, useQuickAccessVisible } from "@decky/api";
 import { getLocale, useT } from "../i18n";
 
 export const DEFAULT_SITES = ["gamefaqs.gamespot.com", "neoseeker.com", "fandom.com", "ign.com", "reddit.com", "youtube.com"];
@@ -44,6 +44,12 @@ function GuideHere({ guide }: { guide: GuideInfo }) {
     guideZoomHere(true);
     return () => guideZoomHere(false);
   }, []);
+  // A text box tapped in the page: typing happens full screen (the keyboard pushes a page in the menu out of it).
+  useEffect(() => {
+    if (!menuOpen) return;
+    const l = addEventListener("qc_guide_typing", (() => typeFullScreen()) as any);
+    return () => void removeEventListener("qc_guide_typing", l);
+  }, [menuOpen]);
   // The page fills the rest of the menu: the menu never scrolls under it (Steam's page view doesn't follow a scroll).
   useLayoutEffect(() => {
     const fit = () => {
