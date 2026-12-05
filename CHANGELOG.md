@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.8
+- Pages in the Guides tab are shown smaller; Aa changes the size.
+- Typing into a page no longer moves it out of the menu.
+
 ## 0.29.7
 - The game's box art in the top card.
 - A smaller title.
