@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.29.9
+- Tapping a text box in a page in the Guides tab now opens it full screen for typing.
+
 ## 0.29.8
 - Pages in the Guides tab are shown smaller; Aa changes the size.
 - Typing into a page no longer moves it out of the menu.
