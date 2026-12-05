@@ -507,6 +507,8 @@ const CSS = `
 .qc-here-bar > .qc-here-back { background: ${PURPLE} !important; color: #fff !important; }
 .qc-here-bar > .qc-here-icon { padding: 6px 9px !important; display: inline-flex !important; align-items: center; justify-content: center; }
 .qc-here-title { flex: 1 1 auto; min-width: 0; font-size: 12px; color: #b9b2cc; }
+.qc-here-bar > .qc-here-zoom { font-size: 12px; font-weight: 700; gap: 2px; }
+.qc-here-pct { font-size: 9px; font-weight: 600; opacity: 0.7; align-self: flex-end; }
 .qc-here-view { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid rgba(168, 127, 251, 0.35); background: #0d0a18; }
 
 /* Guides: favorite sites (2 per row) and external-link marker */

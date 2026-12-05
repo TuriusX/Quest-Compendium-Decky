@@ -11,7 +11,7 @@
 import { findClassModule, findModuleExport, findSP, Navigation, Router } from "@decky/ui";
 import { useEffect, useState } from "react";
 import { openInSteamBrowser } from "./browser";
-import { guideAdblock } from "./api";
+import { guideAdblock, guideZoom } from "./api";
 
 export const GUIDE_ROUTE = "/quest-compendium/guide";
 const VIEW_NAME = "QuestCompendiumGuide";
@@ -150,6 +150,33 @@ export function browserContainerClass(): string {
   return containerClass;
 }
 
+/**
+ * Pages in the Guides tab are shown smaller (owner, Dec 4 2026: "the webpage is like super zoomed in and cramped"), at
+ * the size the player picked there (Aa); full screen shows them as the site made them.
+ */
+export const GUIDE_ZOOMS = [0.55, 0.65, 0.75, 0.85, 1];
+const ZOOM_KEY = "qc-guide-zoom";
+export function guideMenuZoom(): number {
+  try {
+    const z = Number(localStorage.getItem(ZOOM_KEY));
+    return GUIDE_ZOOMS.includes(z) ? z : 0.75;
+  } catch {
+    return 0.75;
+  }
+}
+/** The next size (Aa): smaller each tap, then back to the largest. */
+export function nextGuideZoom(): number {
+  const all = GUIDE_ZOOMS, i = all.indexOf(guideMenuZoom());
+  const z = all[(i <= 0 ? all.length : i) - 1];
+  try { localStorage.setItem(ZOOM_KEY, String(z)); } catch { /* this session only */ }
+  void guideZoom(z).catch(() => {});
+  return z;
+}
+/** In the Guides tab (on: its zoom) or not (1). */
+export function guideZoomHere(on: boolean): void {
+  void guideZoom(on ? guideMenuZoom() : 1).catch(() => {});
+}
+
 /** The full-screen page says when it's up (GuidePage mounts and unmounts). */
 export function setGuideFullScreen(on: boolean): void {
   if (fullScreen === on) return;
@@ -185,16 +212,32 @@ export function windowOffset(win: Window | null | undefined, main: Window | null
   const x = sx > 0 ? sx : Math.max(0, (main.innerWidth || 0) - (win.innerWidth || 0));
   return { x, y: sy > 0 ? sy : 0 };
 }
-/** A page shown in `win` (the quick access menu or the main window): the page is drawn where that window shows it. */
+/**
+ * A page shown in `win` (the quick access menu or the main window): the page is drawn where that window shows it.
+ * The menu is always right of the screen's left edge: when its place reads as 0 (the on-screen keyboard coming up moves
+ * and resizes the menu; owner, Dec 4 2026, a photo: the page jumped out of the menu when a text box was clicked), the
+ * last place it was seen at is kept.
+ */
+let placedIn: Window | null = null;
+let lastMenuOffset: { x: number; y: number } | null = null;
 export function placeGuideIn(win: Window | null | undefined): void {
-  boundsOffset = windowOffset(win);
+  placedIn = win ?? null;
+  const main = mainDomWindow();
+  const o = windowOffset(win, main);
+  const inMenu = !!win && !!main && win !== main;
+  if (inMenu && o.x > 0) lastMenuOffset = o;
+  boundsOffset = inMenu && o.x <= 0 && lastMenuOffset ? { x: lastMenuOffset.x, y: o.y > 0 ? o.y : lastMenuOffset.y } : o;
 }
 function shiftBounds(b: SteamBrowser): void {
   const v: any = b.m_browserView;
   if (!v || v.__qcShift || typeof v.SetBounds !== "function") return;
   try {
     const own = v.SetBounds.bind(v);
-    v.SetBounds = (x: number, y: number, w: number, h: number) => own(x + boundsOffset.x, y + boundsOffset.y, w, h);
+    // Steam also places the page itself (the keyboard coming up and going): measured again each time.
+    v.SetBounds = (x: number, y: number, w: number, h: number) => {
+      if (placedIn) placeGuideIn(placedIn);
+      return own(x + boundsOffset.x, y + boundsOffset.y, w, h);
+    };
     v.__qcShift = true;
   } catch {
     /* drawn where Steam puts it */

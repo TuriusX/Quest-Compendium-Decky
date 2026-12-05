@@ -876,17 +876,31 @@ _AD_SKIP = re.compile(
     re.I,
 )
 
+def zoom_js(zoom: float) -> str:
+    """The page's text and pictures at `zoom` (1 = as the site made it): the Guides tab is narrow, so pages are shown
+    smaller there (owner, Dec 4 2026: "the webpage is like super zoomed in and cramped"). Set again when the page
+    is ready, as a new page has no root yet when this first runs."""
+    z = "" if abs(zoom - 1) < 0.01 else f"{zoom:.2f}"
+    return (
+        "(()=>{const f=()=>{const r=document.documentElement;if(r)r.style.zoom=" + json.dumps(z) + ";};"
+        "f();document.addEventListener('DOMContentLoaded',f);})()"
+    )
+
+
 def ad_blocked_page(url: str) -> bool:
     """A web page whose ads are blocked: any http(s) page but YouTube's and Steam's own."""
     return bool(re.match(r"^https?://", url or "", re.I)) and not _AD_SKIP.match(url or "")
 
 
 class AdBlocker:
-    """Watches the browser's pages while guide pages are open (start / stop) and blocks ads on each web page."""
+    """Watches the browser's pages while guide pages are open (start / stop): blocks ads on each web page (when the
+    setting is on) and shows them at the Guides tab's zoom."""
 
     def __init__(self, base: str = CEF_DEBUG_URL, interval: float = 2.0):
         self.base = base.rstrip("/")
         self.interval = interval
+        self.block = True
+        self.zoom = 1.0
         self.sessions: Dict[str, Dict[str, Any]] = {}
         self._task: Optional[asyncio.Task] = None
         self._http: Optional[aiohttp.ClientSession] = None
@@ -923,9 +937,30 @@ class AdBlocker:
         finally:
             await self._close_all()
 
-    async def _send(self, s: Dict[str, Any], method: str, params: Optional[Dict[str, Any]] = None) -> None:
+    async def _send(self, s: Dict[str, Any], method: str, params: Optional[Dict[str, Any]] = None) -> int:
         self._next_id += 1
         await s["ws"].send_str(json.dumps({"id": self._next_id, "method": method, "params": params or {}}))
+        return self._next_id
+
+    async def _set_zoom(self, s: Dict[str, Any]) -> None:
+        """This page at the current zoom, and every page it loads next (the script before it is replaced)."""
+        if s.get("zoom") == self.zoom:
+            return
+        s["zoom"] = self.zoom
+        old = s.pop("zoom_script", None)
+        if old:
+            await self._send(s, "Page.removeScriptToEvaluateOnNewDocument", {"identifier": old})
+        s["zoom_call"] = await self._send(s, "Page.addScriptToEvaluateOnNewDocument", {"source": zoom_js(self.zoom)})
+        await self._send(s, "Runtime.evaluate", {"expression": zoom_js(self.zoom)})
+
+    async def set_zoom(self, zoom: float) -> None:
+        """The Guides tab (smaller) or full screen (1): every open page now, and the pages opened later."""
+        self.zoom = max(0.4, min(1.5, float(zoom or 1)))
+        for s in list(self.sessions.values()):
+            try:
+                await self._set_zoom(s)
+            except Exception as e:
+                decky.logger.debug(f"[zoom] {e}")
 
     async def _set_blocking(self, s: Dict[str, Any], on: bool) -> None:
         await self._send(s, "Network.setBlockedURLs", {"urls": ad_block_patterns() if on else []})
@@ -951,8 +986,8 @@ class AdBlocker:
             if s is None:
                 if ad_blocked_page(url):
                     await self._attach(tid, t["webSocketDebuggerUrl"])
-            elif ad_blocked_page(url) != s["blocking"]:
-                await self._set_blocking(s, ad_blocked_page(url))
+            elif (self.block and ad_blocked_page(url)) != s["blocking"]:
+                await self._set_blocking(s, self.block and ad_blocked_page(url))
         for tid in [k for k in self.sessions if k not in seen]:
             s = self.sessions.pop(tid)
             await self._close(s)
@@ -962,16 +997,25 @@ class AdBlocker:
         s: Dict[str, Any] = {"ws": ws, "blocking": False}
 
         async def drain() -> None:
-            async for _ in ws:
-                pass
+            # Replies are only read for the zoom script's id (to replace it when the zoom changes).
+            async for msg in ws:
+                try:
+                    if s.get("zoom_call") and msg.type == aiohttp.WSMsgType.TEXT:
+                        d = json.loads(msg.data)
+                        if d.get("id") == s["zoom_call"]:
+                            s["zoom_script"] = (d.get("result") or {}).get("identifier")
+                except Exception:
+                    pass
 
         s["reader"] = asyncio.ensure_future(drain())
         self.sessions[tid] = s
         await self._send(s, "Network.enable")
         await self._send(s, "Page.enable")
         # Pages loaded from now on get the CSS before their own scripts; the page already there gets it now.
-        await self._send(s, "Page.addScriptToEvaluateOnNewDocument", {"source": AD_CSS_JS})
-        await self._set_blocking(s, True)
+        if self.block:
+            await self._send(s, "Page.addScriptToEvaluateOnNewDocument", {"source": AD_CSS_JS})
+            await self._set_blocking(s, True)
+        await self._set_zoom(s)
 
     async def _close(self, s: Dict[str, Any]) -> None:
         try:
@@ -1720,12 +1764,23 @@ class Plugin:
         return {"ok": True, "restored": back}
 
     async def guide_adblock(self, on: bool) -> bool:
-        """Guide pages open (on) or all closed: the ad blocker watches the browser's pages only meanwhile."""
-        if on and self.state["settings"].get("guide_adblock", True):
+        """Guide pages open (on) or all closed: the pages are watched only meanwhile (ads blocked when the setting is
+        on, and the Guides tab's zoom)."""
+        self.adblock.block = self.state["settings"].get("guide_adblock", True) is not False
+        if on:
             self.adblock.start()
         else:
             await self.adblock.stop()
         return self.adblock.running
+
+    async def guide_zoom(self, zoom: float) -> bool:
+        """The guide pages' zoom: smaller in the Guides tab, 1 in full screen."""
+        try:
+            await self.adblock.set_zoom(float(zoom))
+            return True
+        except Exception as e:
+            decky.logger.debug(f"[zoom] {e}")
+            return False
 
     async def game_quiet(self, on: bool) -> Dict[str, Any]:
         """The game quieter (on) or back to normal: every stream but Steam's own at 30% of its volume, then back exactly.

@@ -7,7 +7,8 @@ import { QcGuidesPanel } from "./QcGuidesPanel";
 import { siteLabel, siteSearchUrl, suggestedSites, webSearchUrl } from "../browser";
 import { useCurrentGame } from "../game";
 import {
-  addressOrSearch, closeGuidePage, currentGuideBrowser, guideBrowserSupported, guideFullScreen, hideGuideHere, lastGuideUrl, openGuide, removeSaved,
+  addressOrSearch, closeGuidePage, currentGuideBrowser, guideBrowserSupported, guideFullScreen, guideMenuZoom, guideZoomHere, hideGuideHere, lastGuideUrl,
+  nextGuideZoom, openGuide, removeSaved,
   resumeGuide, savedGuides, setGuideGame, showGuidePage, useGuideInfo, type GuideInfo,
 } from "../guideBrowser";
 import { GuideView } from "./GuideView";
@@ -37,6 +38,12 @@ function GuideHere({ guide }: { guide: GuideInfo }) {
   const menuOpen = useQuickAccessVisible();
   const ref = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(420);
+  // Smaller pages here (Aa picks the size); as the site made them again in full screen or once this closes.
+  const [zoom, setZoom] = useState(guideMenuZoom);
+  useEffect(() => {
+    guideZoomHere(true);
+    return () => guideZoomHere(false);
+  }, []);
   // The page fills the rest of the menu: the menu never scrolls under it (Steam's page view doesn't follow a scroll).
   useLayoutEffect(() => {
     const fit = () => {
@@ -58,6 +65,9 @@ function GuideHere({ guide }: { guide: GuideInfo }) {
           ◀ {t("tab.guides")}
         </DialogButton>
         <div className="qc-here-title qc-ellipsis">{guide.title || domainOf(guide.url)}</div>
+        <DialogButton className="qc-here-icon qc-here-zoom" aria-label={t("gp.textSize", { pct: Math.round(zoom * 100) })} onClick={() => setZoom(nextGuideZoom())}>
+          Aa<span className="qc-here-pct">{Math.round(zoom * 100)}</span>
+        </DialogButton>
         <DialogButton className="qc-here-icon" aria-label={t("gp.back")} disabled={!view?.GoBack} onClick={() => view?.GoBack?.()}>
           <FaArrowLeft />
         </DialogButton>

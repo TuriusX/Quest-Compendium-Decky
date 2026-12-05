@@ -131,6 +131,22 @@ async def live_test(exe):
             check("the ad request is refused (blocked by the client)", after.get("ad") == "blocked", f"before {before}, after {after}")
             check("the page's own requests still load", after.get("own") == "ok", str(after))
             check("the empty ad box is hidden, the page's own boxes aren't", hidden == "none" and box != "none", f"{hidden} / {box}")
+            # The Guides tab's zoom (owner, Dec 4 2026: pages "super zoomed in and cramped"): now, after a reload, and back to 1.
+            zoom = lambda: cdp_eval(http, ws_url, "document.documentElement.style.zoom")
+            await blocker.set_zoom(0.7)
+            await asyncio.sleep(0.5)
+            now = await zoom()
+            await cdp_call(http, ws_url, "Page.reload")
+            await asyncio.sleep(2.0)
+            reloaded = await zoom()
+            await blocker.set_zoom(1)
+            await asyncio.sleep(0.5)
+            back = await zoom()
+            await cdp_call(http, ws_url, "Page.reload")
+            await asyncio.sleep(2.0)
+            back_reloaded = await zoom()
+            check("the Guides tab's zoom: now, on the next page, and back to 1 (also on the next page)",
+                  now == "0.7" and reloaded == "0.7" and back == "" and back_reloaded == "", f"{now!r} {reloaded!r} {back!r} {back_reloaded!r}")
             # Stopping lets the page load ads again (nothing left behind).
             await blocker.stop()
             await cdp_call(http, ws_url, "Page.reload")
