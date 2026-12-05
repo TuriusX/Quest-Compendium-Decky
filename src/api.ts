@@ -293,6 +293,8 @@ export const getRecap = callable<[req: { gameKey: string }], { ok: boolean; reca
 export type SharedTurn = { mid: string; q: string; answer: string; at: number; model?: string; title?: string; steps?: QuestStep[]; combat?: boolean; place?: string; sources?: { url: string; title: string; site: string }[] };
 /** The account's questions (owner, Dec 1 2026): each answer saved to the game's space, and the game's latest read back. Linked accounts only. */
 export const saveTurn = callable<[req: { game: GameInfo; turn: { id: string; q: string; voice?: boolean; at: number; answer: string; model?: string; title?: string; steps?: QuestStep[]; combat?: boolean; sources?: { url: string; title: string; site: string }[] }; place?: { name: string; story?: string } | null }], { ok: boolean; guest?: boolean }>("save_turn");
+/** The game's story (server chronicle.ts): write is "Previously on…" (writes the days not written yet, gives the recap). */
+export const chronicle = callable<[req: { game: { name: string; appId: number }; tz: string; write?: boolean }], { ok: boolean; on?: boolean; guest?: boolean; recap?: string; reason?: string; wrote?: number; pending?: number }>("chronicle");
 export const accountTurns = callable<[req: { game: GameInfo }], { ok: boolean; guest?: boolean; turns: SharedTurn[]; talk?: TalkMessage[] }>("account_turns");
 /** One Talk message (the account's tab.talk; ids "dk…" from this Deck, "k…" from the desktop and the web app). */
 export type TalkMessage = { id: string; role: "user" | "assistant"; text: string; at: number };

@@ -1634,6 +1634,36 @@ class Plugin:
         status, _ = await self._http("POST", "/api/account/talk", body={"game": req.get("game"), "messages": (req.get("messages") or [])[:10]}, token=token)
         return {"ok": status == 200}
 
+    async def chronicle(self, req: Dict[str, Any]) -> Dict[str, Any]:
+        """The game's story (the Chronicle, the server's chronicle.ts; owner, Dec 5 2026: "I want previously on to read
+        it out loud too unless player has that muted. I want it in all apps"). write: "Previously on...", which writes
+        the days not written yet (a while) and gives the recap; else whether it's open to the account. Linked only."""
+        token = await self._account_token()
+        if not token:
+            return {"ok": False, "guest": True, "on": False}
+        g = req.get("game") if isinstance(req.get("game"), dict) else {}
+        game = {"name": str(g.get("name") or "")[:160], "appId": int(g.get("appId") or 0)}
+        tz = str(req.get("tz") or "")[:64]
+        if not game["name"]:
+            return {"ok": False, "on": False}
+        if req.get("write"):
+            status, data = await self._http("POST", "/api/chronicle/previously", body={"game": game, "tz": tz}, token=token, timeout_s=130)
+        else:
+            q = urlencode({"game": game["name"], "appId": game["appId"], "tz": tz})
+            status, data = await self._http("GET", f"/api/chronicle?{q}", token=token, timeout_s=SHORT_TIMEOUT_S)
+        if status == 403:
+            return {"ok": False, "on": False, "reason": "off"}
+        if status != 200 or not isinstance(data, dict):
+            return {"ok": False, "reason": "failed"}
+        return {
+            "ok": bool(data.get("ok", True)),
+            "on": data.get("on", True) is not False,
+            "recap": str(data.get("recap") or "")[:1200],
+            "reason": str(data.get("reason") or "")[:20],
+            "wrote": int(data.get("wrote") or 0),
+            "pending": int(data.get("pending") or 0),
+        }
+
     # ---- Talk (owner, Dec 1 2026: the Deck redesigned around Talk) -----------------------------------------------------
 
     async def talk(self, req: Dict[str, Any]) -> Dict[str, Any]:

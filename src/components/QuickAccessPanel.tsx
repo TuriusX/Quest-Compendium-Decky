@@ -9,11 +9,11 @@ import {
 import { offerWorth } from "../worthBus";
 import { useEffect, useRef, useState } from "react";
 import { FaChevronDown, FaChevronRight, FaChevronUp, FaCog, FaComments, FaKeyboard, FaMicrophone, FaPlus, FaRegCommentDots } from "react-icons/fa";
-import { ask, AskRequest, AnswerModel, getQuota, getState, learnGame, PluginState, Turn, visual, drawn, getRecap, saveRecap, saveTurn, accountTurns, funnelOpened, funnelStep } from "../api";
+import { ask, AskRequest, AnswerModel, getQuota, getState, learnGame, PluginState, Turn, visual, drawn, getRecap, saveRecap, chronicle, saveTurn, accountTurns, funnelOpened, funnelStep } from "../api";
 import { deckMid, mergeShared } from "../accountSync";
 import { TalkTab } from "./TalkTab";
 import { openTyping } from "./TypeModal";
-import { askReading, clearTalk, readAnswer, readMore, stopVoice, switchTalk, talkFromAccount, useTalk } from "../talk";
+import { askReading, clearTalk, readAnswer, readMore, readRecapAloud, stopVoice, switchTalk, talkFromAccount, useTalk } from "../talk";
 import { balancesOf, deviceTimeZone, modelLabel, questionsLine } from "../answerModel";
 import { AnswerMeter } from "./AnswerMeter";
 import { UpdateNotice } from "./UpdateNotice";
@@ -217,8 +217,21 @@ export function QuickAccessPanel() {
     if (!ps || !key || ps.settings.recap === false || recapCheckedRef.current === key) return;
     recapCheckedRef.current = key;
     if (recapShowing()?.key === key) return;
-    void getRecap({ gameKey: key }).then((r) => {
+    const g = game;
+    void getRecap({ gameKey: key }).then(async (r) => {
       if (r?.recap && Date.now() - r.recap.at >= RECAP_GAP_MS) {
+        // "Previously on…" first (owner, Dec 5 2026): the story's recap, read aloud unless Read aloud is off; else the
+        // app's own "Where was I?".
+        if (ps.linked && g?.name) {
+          setPrev({ key, recap: "", note: "", busy: true });
+          const c = await chronicle({ game: { name: g.name, appId: g.appId || 0 }, tz: deviceTimeZone(), write: true }).catch(() => null);
+          if (c?.recap) {
+            setPrev({ key, recap: c.recap, note: "", busy: false });
+            if (readRecapAloud(g.name, c.recap)) setPrevReading(true);
+            return;
+          }
+          setPrev(null);
+        }
         const v = { key, recap: r.recap };
         setRecapShowing(v);
         setRecap(v);
@@ -226,6 +239,32 @@ export function QuickAccessPanel() {
     }).catch(() => {});
   }, [followKey, !!ps]);
   const closeRecap = () => { setRecapShowing(null); setRecap(null); };
+  // "Previously on…" (the Chronicle; owner, Dec 5 2026: "I want it in all apps"): a button at the top of Ask while the
+  // story is open to the linked account; the recap is read aloud in the game's narrator voice unless Read aloud is off.
+  const [storyOn, setStoryOn] = useState(false);
+  const [prev, setPrev] = useState<{ key: string; recap: string; note: string; busy: boolean } | null>(null);
+  const [prevReading, setPrevReading] = useState(false);
+  useEffect(() => {
+    setStoryOn(false);
+    if (!ps?.linked || !game?.name) return;
+    let alive = true;
+    void chronicle({ game: { name: game.name, appId: game.appId || 0 }, tz: deviceTimeZone() }).then((c) => { if (alive) setStoryOn(!!c?.on && c.ok !== false); }).catch(() => {});
+    return () => { alive = false; };
+  }, [ps?.linked, game?.name]);
+  const PREV_REASONS: Record<string, string> = { little: "prev.little", day: "prev.limit", account: "prev.limit", busy: "prev.busy" };
+  const pressPrev = async () => {
+    const key = getChat().gameKey;
+    if (!game?.name || !key) return;
+    stopVoice();
+    setPrevReading(false);
+    setPrev({ key, recap: "", note: "", busy: true });
+    const c = await chronicle({ game: { name: game.name, appId: game.appId || 0 }, tz: deviceTimeZone(), write: true }).catch(() => null);
+    if (c?.recap) {
+      setPrev({ key, recap: c.recap, note: "", busy: false });
+      if (readRecapAloud(game.name, c.recap, false, () => setPrevReading(false))) setPrevReading(true);
+    } else setPrev({ key, recap: "", note: t(c?.reason ? PREV_REASONS[c.reason] || "prev.failed" : c?.ok ? "prev.upToDate" : "prev.failed"), busy: false });
+  };
+  const closePrev = () => { if (prevReading) stopVoice(); setPrevReading(false); setPrev(null); };
   useEffect(() => {
     if (!ps) return;
     const step = followGame(followKey, getChat().gameKey, { auto: ps.settings.auto_switch !== false, hasHistory: getChat().history.length > 0 });
@@ -713,8 +752,33 @@ export function QuickAccessPanel() {
   // Go deeper: the Talk question asked again as a full answer in Ask (the button, X, or saying "tell me more").
   const goDeeper = (question: string) => { setTab("companion"); void submit(question, { shot: true }); };
   const talkCtx = { gameKey: chat.gameKey, game: talkGame, place: talkGame ? lastPlace(talkGame.name) : null, language: aiLanguageName(), timeZone: deviceTimeZone(), screen: talkScreen, onDeeper: goDeeper };
+  // "Previously on…" at the top of Talk (where the Deck opens) and of Ask.
+  const prevRow = (storyOn || prev) && game?.name && (
+    <PanelSectionRow>
+      {!prev || prev.key !== getChat().gameKey ? (
+        <DialogButton className="qc-mini-btn" onClick={() => void pressPrev()}>{t("prev.button")}</DialogButton>
+      ) : (
+        <Focusable className="qc-recap" flow-children="vertical">
+          <div className="qc-recap-head">{t("prev.title", { game: game.name })}</div>
+          {prev.busy ? <div className="qc-note qc-muted">{t("prev.writing")}</div> : prev.recap ? <div className="qc-recap-text">{prev.recap}</div> : <div className="qc-note qc-muted">{prev.note}</div>}
+          {!prev.busy && (
+            <Focusable style={{ display: "flex", gap: 6, marginTop: 6 }} flow-children="horizontal">
+              {prev.recap && (
+                <DialogButton className="qc-mini-btn" onClick={() => {
+                  if (prevReading) { stopVoice(); setPrevReading(false); }
+                  else if (readRecapAloud(game.name, prev.recap, true, () => setPrevReading(false))) setPrevReading(true);
+                }}>{prevReading ? t("prev.stop") : t("prev.read")}</DialogButton>
+              )}
+              <DialogButton className="qc-mini-btn" onClick={closePrev}>{t("recap.gotIt")}</DialogButton>
+            </Focusable>
+          )}
+        </Focusable>
+      )}
+    </PanelSectionRow>
+  );
   const talkTab = (
     <>
+    {prevRow && <PanelSection>{prevRow}</PanelSection>}
     <TalkTab
       ctx={talkCtx}
       ready={!!ps}
@@ -865,6 +929,7 @@ export function QuickAccessPanel() {
           {speakRow}
           <PanelSection>
             {/* (Help me here moved to the Talk tab, Dec 1 2026; its note lands here in Ask.) */}
+            {prevRow}
             {recap && recap.key === getChat().gameKey && (
               <PanelSectionRow>
                 <Focusable className="qc-recap" flow-children="vertical">

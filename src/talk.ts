@@ -377,6 +377,26 @@ export function readAnswer(id: string, text: string, game: string, force = false
   if (force || talkPrefs().read) readMore();
 }
 
+/**
+ * "Previously on…" read aloud (owner, Dec 5 2026: "I want previously on to read it out loud too unless player has that
+ * muted"): in the game's narrator voice (the story is written in it), unless Read aloud is off. force: the Read it
+ * button, heard anyway. onEnd: done or stopped.
+ */
+export function readRecapAloud(game: string, recap: string, force = false, onEnd?: () => void): boolean {
+  if (!recap.trim() || (!force && !talkPrefs().read)) return false;
+  if (!force && (state.phase === "listening" || state.phase === "thinking")) return false;
+  stopVoice();
+  const sp = new Speaker(game, true, () => {
+    if (speaker === sp) speaker = null;
+    setAsk({ reading: false });
+    onEnd?.();
+  });
+  speaker = sp;
+  setAsk({ id: "prev", parts: [], at: 0, game, reading: true });
+  sp.feed(`Previously on ${game}… ${recap.trim()}`, true);
+  return true;
+}
+
 /** The next part of the answer (Keep reading), even with Read aloud off. */
 export function readMore(): void {
   if (ask.at >= ask.parts.length) return;
