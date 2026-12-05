@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.29.7
+- The game's box art in the top card.
+- A smaller title.
+- After updating, the panel shows the new version right away.
+
 ## 0.29.6
 - Pages in the Guides tab stay inside the menu and hide when it closes.
 - The address box searches just the words you type.
