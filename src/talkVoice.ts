@@ -100,3 +100,23 @@ export function spokenParts(text: string): string[] {
   }
   return parts;
 }
+
+/**
+ * Ask and Talk as one conversation (owner, Dec 6 2026: "talk and ask not knowing what each one answered in a playthrough";
+ * the desktop and web apps' utils/sharedHistory.ts). Each sends the other's recent messages too, in the order they
+ * happened, so the newest exchange is last and "it" means what was said most recently. Ask turns from before Dec 1 2026
+ * have no time: they count as the oldest. Ties keep each one's own order, Ask's first.
+ */
+export function sharedHistory(
+  ask: { role: string; text: string; at?: number }[],
+  talk: { role: string; text: string; at?: number }[],
+  n = 6,
+): { role: "user" | "assistant"; text: string }[] {
+  const ok = (m: { role: string; text: string }) => (m.role === "user" || m.role === "assistant") && typeof m.text === "string" && m.text.trim() !== "";
+  const all = [
+    ...ask.filter(ok).map((m, i) => ({ m, i, from: 0 })),
+    ...talk.filter(ok).map((m, i) => ({ m, i, from: 1 })),
+  ];
+  all.sort((a, b) => (Number(a.m.at) || 0) - (Number(b.m.at) || 0) || a.from - b.from || a.i - b.i);
+  return all.slice(-n).map(({ m }) => ({ role: m.role as "user" | "assistant", text: m.text }));
+}

@@ -13,7 +13,8 @@ import { ask, AskRequest, AnswerModel, getQuota, getState, learnGame, PluginStat
 import { deckMid, mergeShared } from "../accountSync";
 import { TalkTab } from "./TalkTab";
 import { openTyping } from "./TypeModal";
-import { askReading, clearTalk, forgetTalk, readAnswer, readMore, readRecapAloud, stopVoice, switchTalk, talkDropBefore, talkFromAccount, useTalk } from "../talk";
+import { askReading, clearTalk, forgetTalk, getTalk, readAnswer, readMore, readRecapAloud, stopVoice, switchTalk, talkDropBefore, talkFromAccount, useTalk } from "../talk";
+import { sharedHistory } from "../talkVoice";
 import { balancesOf, deviceTimeZone, modelLabel, questionsLine } from "../answerModel";
 import { AnswerMeter } from "./AnswerMeter";
 import { UpdateNotice } from "./UpdateNotice";
@@ -344,7 +345,8 @@ export function QuickAccessPanel() {
       // A screenshot is only useful while a game is actually running.
       includeScreenshot: (opts.shot || ps.settings.include_screenshot) && ps.tools.gamescopectl && running !== null,
       // Only the words go back to the server (not the screenshots kept for the answer page).
-      history: getChat().history.map(({ role, text }) => ({ role, text })),
+      // Talk's too, in the order things were said (owner, Dec 6 2026: Ask didn't know what Talk had just said).
+      history: sharedHistory(getChat().history, getTalk().gameKey === getChat().gameKey ? getTalk().msgs : [], 10),
       game: liveGame,
       language: aiLanguageName(),
       // Always a best answer when one is left (the server decides: quick ones after, and for simple lookups).

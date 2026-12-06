@@ -1,6 +1,6 @@
 // Run: npx tsx tests/talkVoice.test.ts   (Talk on the Deck, Dec 1 2026)
 import assert from "node:assert/strict";
-import { mergeTalkMsgs, nextSentences, speakable, spokenParts } from "../src/talkVoice";
+import { mergeTalkMsgs, nextSentences, sharedHistory, speakable, spokenParts } from "../src/talkVoice";
 
 let passed = 0;
 function test(name: string, fn: () => void) {
@@ -41,6 +41,24 @@ ${para(30, "more")}
   assert.ok(parts.every((p) => p.split(" ").length <= 65 * 1.6), "a part too long");
   assert.ok(parts[parts.length - 1].endsWith("Last bit."), "short tail joins the part before");
   assert.deepEqual(spokenParts("Just one line."), ["Just one line."]);
+});
+
+test("Ask and Talk are one conversation, in the order things were said (Dec 6 2026)", () => {
+  const ask = [
+    { role: "user", text: "old one" }, // (before Dec 1 2026: no time, the oldest)
+    { role: "assistant", text: "old answer" },
+    { role: "user", text: "How do I beat the squadron?", at: 100 },
+    { role: "assistant", text: "Three waves; use Thunder.", at: 101 },
+  ];
+  const talk = [
+    { role: "user", text: "Hi", at: 10 },
+    { role: "assistant", text: "Hey!", at: 11 },
+    { role: "user", text: "How many waves?", at: 200 },
+    { role: "assistant", text: "Three.", at: 201 },
+  ];
+  assert.deepEqual(sharedHistory(ask, talk.slice(0, 2)).map((m) => m.text), ["old one", "old answer", "Hi", "Hey!", "How do I beat the squadron?", "Three waves; use Thunder."]);
+  assert.deepEqual(sharedHistory(ask, talk, 4).map((m) => m.text), ["How do I beat the squadron?", "Three waves; use Thunder.", "How many waves?", "Three."]);
+  assert.deepEqual(sharedHistory([{ role: "system", text: "x", at: 1 }, { role: "user", text: " ", at: 2 }], []), []);
 });
 
 console.log(`\n${passed} tests passed`);

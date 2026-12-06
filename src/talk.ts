@@ -5,7 +5,8 @@
 import { addEventListener, removeEventListener } from "@decky/api";
 import { useEffect, useState } from "react";
 import { gameQuiet, saveTalk, speak, startRecording, stopRecording, talk as talkCall, voiceState, type GameInfo, type TalkMessage } from "./api";
-import { mergeTalkMsgs, nextSentences, speakable, spokenParts, type TalkMsg } from "./talkVoice";
+import { mergeTalkMsgs, nextSentences, sharedHistory, speakable, spokenParts, type TalkMsg } from "./talkVoice";
+import { getChat } from "./store";
 
 export type TalkPhase = "idle" | "listening" | "thinking" | "speaking";
 export interface TalkState {
@@ -309,7 +310,9 @@ export async function send(input: { text?: string; audio?: string }, ctx: TalkCt
       id,
       ...(typed ? { text: typed } : {}),
       ...(input.audio ? { audio: input.audio } : {}),
-      history: state.msgs.slice(-6).map(({ role, text }) => ({ role, text })),
+      // Ask's questions and answers too, in the order things were said (owner, Dec 6 2026: Talk didn't know what Ask had
+      // just answered).
+      history: sharedHistory(getChat().gameKey === state.gameKey ? getChat().history : [], state.msgs),
       game: ctx.game,
       place: ctx.place ? { name: ctx.place } : null,
       language: ctx.language,
