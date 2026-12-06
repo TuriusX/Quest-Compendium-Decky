@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.29.11
+- New: delete a playthrough from every device (asks first).
+
 ## 0.29.10
 - Getting ready for something new.
 
