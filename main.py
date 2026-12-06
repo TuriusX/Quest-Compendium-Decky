@@ -1616,15 +1616,68 @@ class Plugin:
         return {"ok": status == 200}
 
     async def account_turns(self, req: Dict[str, Any]) -> Dict[str, Any]:
-        """The game's latest questions and answers on the account (any device's). Linked accounts only."""
+        """The game's latest questions and answers on the account (any device's). Linked accounts only. erasedAt: when
+        the player deleted this playthrough (on any device); the panel drops what it still has from before then."""
         token = await self._account_token()
         if not token:
             return {"ok": False, "guest": True, "turns": []}
+        await self._flush_erases(token)
         status, data = await self._http("POST", "/api/account/turns", body={"game": req.get("game"), "max": 20}, token=token, timeout_s=SHORT_TIMEOUT_S)
         if status != 200 or not isinstance(data.get("turns"), list):
             return {"ok": False, "turns": []}
         talk = data.get("talk") if isinstance(data.get("talk"), list) else []
-        return {"ok": True, "turns": data["turns"][:40], "talk": talk[:40]}
+        out = {"ok": True, "turns": data["turns"][:40], "talk": talk[:40]}
+        try:
+            if int(data.get("erasedAt") or 0) > 0:
+                out["erasedAt"] = int(data["erasedAt"])
+        except (TypeError, ValueError):
+            pass
+        return out
+
+    # ---- Delete this playthrough (owner, Dec 6 2026: "a way to easily delete playthroughs that erase it everywhere but
+    # with an are you sure you want to delete this playthrough warning"; the panel asks first) ------------------------
+
+    async def _send_erase(self, token: str, e: Dict[str, Any]) -> bool:
+        status, _ = await self._http("POST", "/api/account/erase-game", body=e, token=token, timeout_s=SHORT_TIMEOUT_S)
+        # 400: nothing to erase by that name; not worth trying again.
+        return status in (200, 400)
+
+    async def _flush_erases(self, token: str) -> None:
+        """A playthrough deleted while the account couldn't be reached: sent now (its time kept, so nothing played since
+        on another device is erased)."""
+        waiting = [e for e in (self.state.get("eraseQueue") or []) if isinstance(e, dict)]
+        if not waiting:
+            return
+        left = [e for e in waiting if not await self._send_erase(token, e)]
+        self.state["eraseQueue"] = left[-20:]
+        self._save()
+
+    async def erase_game(self, req: Dict[str, Any]) -> Dict[str, Any]:
+        """Delete this playthrough: off this Deck ("Where was I?"; the panel drops the conversation, Talk and place) and,
+        linked, off the account (the server's /api/account/erase-game: questions, Talk, playthrough record and story, on
+        every device). account: False when the account couldn't be reached (sent the next time it's read)."""
+        game = req.get("game") or {}
+        name = re.sub(r"\s+", " ", str(game.get("name") or "")).strip()[:200]
+        if not name:
+            return {"ok": False}
+        key = str(req.get("gameKey") or "").strip()[:120]
+        recaps = dict(self.state.get("recaps") or {})
+        if key and recaps.pop(key, None) is not None:
+            self.state["recaps"] = recaps
+        try:
+            app_id = int(game.get("appId") or 0)
+        except (TypeError, ValueError):
+            app_id = 0
+        e = {"game": {"name": name, "appId": app_id}, "at": int(time.time() * 1000)}
+        if not self.state.get("auth"):
+            self._save()
+            return {"ok": True, "guest": True}
+        token = await self._account_token()
+        sent = bool(token) and await self._send_erase(token, e)
+        if not sent:
+            self.state["eraseQueue"] = ([x for x in (self.state.get("eraseQueue") or []) if isinstance(x, dict)] + [e])[-20:]
+        self._save()
+        return {"ok": True, "account": sent}
 
     async def save_talk(self, req: Dict[str, Any]) -> Dict[str, Any]:
         """Talk messages saved to the game's Talk on the account (/api/account/talk). Linked accounts only."""

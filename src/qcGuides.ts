@@ -109,6 +109,14 @@ const lsSet = (k: string, v: string) => {
 /** The place the Compendium last said the player was in, per game (from answers). */
 export const rememberPlace = (game: string, place: string) => lsSet(`qc-last-place:${game.toLowerCase()}`, place);
 export const lastPlace = (game?: string) => (game ? lsGet(`qc-last-place:${game.toLowerCase()}`) : null);
+/** Delete this playthrough: where the player was, forgotten. */
+export const forgetPlace = (game: string) => {
+  try {
+    localStorage.removeItem(`qc-last-place:${game.toLowerCase()}`);
+  } catch {
+    /* fine */
+  }
+};
 
 /** The last guide page opened for a game, for "Continue". */
 export const rememberArea = (key: string, slug: string) => lsSet(`qc-guide-last:${key}`, slug);

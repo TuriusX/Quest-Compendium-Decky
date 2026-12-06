@@ -304,6 +304,10 @@ const CSS = `
 .qc-recap-step span { flex: none; width: 16px; height: 16px; border-radius: 50%; background: #a87ffb; color: #16101f; font-size: 10.5px; font-weight: 800; display: inline-grid; place-items: center; }
 .qc-recap-text { font-size: 13.5px; line-height: 1.45; color: #f1eefb; font-style: italic; margin: 3px 0 2px; }
 .qc-recap-asked { font-size: 12px; color: #a8a3bd; margin-top: 4px; }
+.qc-recap.qc-del { border-color: rgba(248, 113, 113, 0.5); background: rgba(248, 113, 113, 0.08); }
+.qc-recap.qc-del .qc-recap-head { color: #fca5a5; }
+.qc-del-row { display: flex; gap: 6px; margin-top: 8px; }
+.qc-del-row > * { flex: 1; min-width: 0; }
 .qc-drawn-tag { position: absolute; left: 6px; top: 6px; padding: 1px 6px; background: rgba(0, 0, 0, 0.78); color: #fff; font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; border-radius: 3px; }
 .qc-vis-pic { display: block; margin: 0 auto; max-width: 100%; max-height: 200px; object-fit: contain; }
 .qc-vis-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; margin: 0 4px; border-radius: 3px; }

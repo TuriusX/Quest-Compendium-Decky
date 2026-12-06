@@ -125,6 +125,21 @@ export function talkFromAccount(gameKey: string, talk: TalkMessage[] | undefined
   if (merged.length !== state.msgs.length || merged.some((m, i) => m.id !== state.msgs[i]?.id)) set({ msgs: merged });
 }
 
+/** Delete this playthrough (owner, Dec 6 2026): the game's Talk off this Deck. */
+export function forgetTalk(gameKey: string | null): void {
+  saved.delete(gameKey ?? "");
+  if (state.gameKey === gameKey) clearTalk();
+}
+
+/** Deleted on another device (the account's erasedAt): Talk from before then goes. */
+export function talkDropBefore(gameKey: string | null, at: number): void {
+  if (!at) return;
+  const k = gameKey ?? "";
+  const put = saved.get(k);
+  if (put) saved.set(k, put.filter((m) => (m.at || 0) > at));
+  if (state.gameKey === gameKey && state.msgs.some((m) => (m.at || 0) <= at)) set({ msgs: state.msgs.filter((m) => (m.at || 0) > at) });
+}
+
 /** Clear: this Deck's conversation for the game starts over (the account keeps its copy). */
 export function clearTalk(): void {
   stopVoice();

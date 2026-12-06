@@ -21,3 +21,4 @@ jobs:
       - run: python3 tests/test_voice.py
       - run: python3 tests/test_funnel.py
       - run: python3 tests/test_chronicle.py
+      - run: python3 tests/test_erase.py

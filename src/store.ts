@@ -68,6 +68,37 @@ export function switchConversation(gameKey: string | null): boolean {
   return !!back?.length;
 }
 
+/**
+ * Delete this playthrough (owner, Dec 6 2026): the game's conversation off this Deck; the account's copy from before
+ * now never comes back (it's being deleted there too).
+ */
+export function forgetConversation(gameKey: string | null): void {
+  const k = gameKey ?? "";
+  saved.delete(k);
+  startedOver.set(k, Date.now());
+  if (state.gameKey === gameKey) setChat({ history: [], error: null, notice: null, screenshotNote: null, limitReached: false, signInNudge: false, pending: null, freshAnswer: false });
+}
+
+/** Deleted on another device (the account's erasedAt): what this Deck still has from before then goes (by question). */
+export function dropBefore(gameKey: string | null, at: number): void {
+  if (!at) return;
+  const k = gameKey ?? "";
+  if ((startedOver.get(k) ?? 0) < at) startedOver.set(k, at);
+  const keep = (h: Turn[]) => {
+    let on = true;
+    return h.filter((x) => {
+      if (x.role === "user") on = (x.at ?? 0) > at;
+      return on;
+    });
+  };
+  const put = saved.get(k);
+  if (put) saved.set(k, keep(put));
+  if (state.gameKey === gameKey) {
+    const next = keep(state.history);
+    if (next.length !== state.history.length) setChat({ history: next });
+  }
+}
+
 /** Whether this game has a conversation kept from earlier. */
 export const hasConversation = (gameKey: string | null): boolean => !!saved.get(gameKey ?? "")?.length;
 

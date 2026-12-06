@@ -8,25 +8,25 @@ import {
 } from "@decky/ui";
 import { offerWorth } from "../worthBus";
 import { useEffect, useRef, useState } from "react";
-import { FaChevronDown, FaChevronRight, FaChevronUp, FaCog, FaComments, FaKeyboard, FaMicrophone, FaPlus, FaRegCommentDots } from "react-icons/fa";
-import { ask, AskRequest, AnswerModel, getQuota, getState, learnGame, PluginState, Turn, visual, drawn, getRecap, saveRecap, chronicle, saveTurn, accountTurns, funnelOpened, funnelStep } from "../api";
+import { FaChevronDown, FaChevronRight, FaChevronUp, FaCog, FaComments, FaKeyboard, FaMicrophone, FaPlus, FaRegCommentDots, FaTrash } from "react-icons/fa";
+import { ask, AskRequest, AnswerModel, getQuota, getState, learnGame, PluginState, Turn, visual, drawn, getRecap, saveRecap, chronicle, saveTurn, accountTurns, eraseGame, funnelOpened, funnelStep } from "../api";
 import { deckMid, mergeShared } from "../accountSync";
 import { TalkTab } from "./TalkTab";
 import { openTyping } from "./TypeModal";
-import { askReading, clearTalk, readAnswer, readMore, readRecapAloud, stopVoice, switchTalk, talkFromAccount, useTalk } from "../talk";
+import { askReading, clearTalk, forgetTalk, readAnswer, readMore, readRecapAloud, stopVoice, switchTalk, talkDropBefore, talkFromAccount, useTalk } from "../talk";
 import { balancesOf, deviceTimeZone, modelLabel, questionsLine } from "../answerModel";
 import { AnswerMeter } from "./AnswerMeter";
 import { UpdateNotice } from "./UpdateNotice";
 import { checkSoon, useUpdate } from "../update";
 import { currentGame, fallbackGameName, refreshGame, useCurrentGame } from "../game";
 import { followGame } from "../running";
-import { lastPlace, rememberPlace } from "../qcGuides";
+import { forgetPlace, lastPlace, rememberPlace } from "../qcGuides";
 import { guideContextFor } from "../guideHere";
 import { MissablesHere } from "./MissablesHere";
 import { setTab, useBrowser } from "../browser";
 import { aiLanguageName, setLocaleSetting, useT } from "../i18n";
 import { ANSWER_ROUTE, openPage, SETTINGS_ROUTE } from "../routes";
-import { getChat, hideDrawn, hideVisual, keepRecentShots, lastAnswerTurn, lastMarkedAnswer, lastQuestion, mergeQuota, resetConversation, setChat, setTurnDrawn, setTurnVisual, startedOverAt, switchConversation, useChat } from "../store";
+import { dropBefore, forgetConversation, getChat, hideDrawn, hideVisual, keepRecentShots, lastAnswerTurn, lastMarkedAnswer, lastQuestion, mergeQuota, resetConversation, setChat, setTurnDrawn, setTurnVisual, startedOverAt, switchConversation, useChat } from "../store";
 import { DeckVisual } from "./DeckVisual";
 import { DeckDrawn } from "./DeckDrawn";
 import { agoText, recapFrom, recapShowing, RECAP_GAP_MS, setRecapShowing } from "../recap";
@@ -198,6 +198,8 @@ export function QuickAccessPanel() {
     if (Date.now() - (sharedAt.current[key] || 0) < 20_000) return;
     sharedAt.current[key] = Date.now();
     void accountTurns({ game: { name: game.name, appId: game.appId } }).then((r) => {
+      // Deleted on another device (Delete this playthrough): what this Deck still has from before then goes first.
+      if (r?.ok && r.erasedAt) { dropBefore(key, r.erasedAt); talkDropBefore(key, r.erasedAt); }
       const now = getChat();
       if (r?.ok) talkFromAccount(key, r.talk);
       if (!r?.ok || !r.turns?.length || now.gameKey !== key || now.busy) return;
@@ -211,6 +213,25 @@ export function QuickAccessPanel() {
   // "Where was I?" (session companion step 1): a game that starts after a day or more away shows what the player was
   // last doing there, at the top of the Ask tab, until dismissed or the next question.
   const [recap, setRecap] = useState(recapShowing());
+  // Delete this playthrough (owner, Dec 6 2026: "a way to easily delete playthroughs that erase it everywhere but with an
+  // are you sure you want to delete this playthrough warning"): asked first, in the panel.
+  const [delAsk, setDelAsk] = useState<string | null>(null);
+  const [delBusy, setDelBusy] = useState(false);
+  const [delNote, setDelNote] = useState<string | null>(null);
+  const deletePlay = async () => {
+    if (!game || delBusy) return;
+    const key = game.key;
+    setDelBusy(true);
+    stopVoice();
+    forgetConversation(key);
+    forgetTalk(key);
+    forgetPlace(game.name);
+    if (recap?.key === key) setRecap(null);
+    const r = await eraseGame({ game: { name: game.name, appId: game.appId }, gameKey: key }).catch(() => null);
+    setDelBusy(false);
+    setDelAsk(null);
+    setDelNote(r && r.account === false ? t("del.offline") : null);
+  };
   const recapCheckedRef = useRef<string | null>(null);
   useEffect(() => {
     const key = followKey;
@@ -975,6 +996,26 @@ export function QuickAccessPanel() {
                 </DialogButton>
               </Focusable>
             </PanelSectionRow>
+            {game && !game.ask && (delAsk === game.key ? (
+              <PanelSectionRow>
+                <Focusable className="qc-recap qc-del" flow-children="vertical">
+                  <div className="qc-recap-head">{t("del.title")}</div>
+                  <div className="qc-recap-asked" style={{ color: "#e4e1ee", fontSize: 13 }}>{t("del.body", { game: game.name })}</div>
+                  <Focusable className="qc-del-row" flow-children="horizontal">
+                    <DialogButton className="qc-mini-btn" disabled={delBusy} onClick={() => void deletePlay()}>{t("del.confirm")}</DialogButton>
+                    <DialogButton className="qc-mini-btn" disabled={delBusy} onClick={() => setDelAsk(null)}>{t("del.keep")}</DialogButton>
+                  </Focusable>
+                </Focusable>
+              </PanelSectionRow>
+            ) : (
+              <PanelSectionRow>
+                {delNote && <div className="qc-recap-asked">{delNote}</div>}
+                <DialogButton className="qc-mini-btn" disabled={chat.busy} onClick={() => { setDelNote(null); setDelAsk(game.key); }}>
+                  <FaTrash size={10} style={{ marginRight: 6 }} />
+                  {t("btn.deletePlay")}
+                </DialogButton>
+              </PanelSectionRow>
+            ))}
           </PanelSection>
         </>
       )}

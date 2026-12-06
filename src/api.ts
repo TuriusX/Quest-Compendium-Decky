@@ -295,7 +295,9 @@ export type SharedTurn = { mid: string; q: string; answer: string; at: number; m
 export const saveTurn = callable<[req: { game: GameInfo; turn: { id: string; q: string; voice?: boolean; at: number; answer: string; model?: string; title?: string; steps?: QuestStep[]; combat?: boolean; sources?: { url: string; title: string; site: string }[] }; place?: { name: string; story?: string } | null }], { ok: boolean; guest?: boolean }>("save_turn");
 /** The game's story (server chronicle.ts): write is "Previously on…" (writes the days not written yet, gives the recap). */
 export const chronicle = callable<[req: { game: { name: string; appId: number }; tz: string; write?: boolean }], { ok: boolean; on?: boolean; guest?: boolean; recap?: string; reason?: string; wrote?: number; pending?: number }>("chronicle");
-export const accountTurns = callable<[req: { game: GameInfo }], { ok: boolean; guest?: boolean; turns: SharedTurn[]; talk?: TalkMessage[] }>("account_turns");
+export const accountTurns = callable<[req: { game: GameInfo }], { ok: boolean; guest?: boolean; turns: SharedTurn[]; talk?: TalkMessage[]; erasedAt?: number }>("account_turns");
+/** Delete this playthrough (owner, Dec 6 2026): off this Deck's "Where was I?" and, linked, off the account (every device). account: false, the account couldn't be reached (sent later). */
+export const eraseGame = callable<[req: { game: GameInfo; gameKey?: string | null }], { ok: boolean; guest?: boolean; account?: boolean }>("erase_game");
 /** One Talk message (the account's tab.talk; ids "dk…" from this Deck, "k…" from the desktop and the web app). */
 export type TalkMessage = { id: string; role: "user" | "assistant"; text: string; at: number };
 export const saveTalk = callable<[req: { game: GameInfo; messages: { id: string; role: "user" | "assistant"; text: string; timestamp: number }[] }], { ok: boolean }>("save_talk");
