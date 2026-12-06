@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.29.12
+- Talk and Ask now know what each other said in the same playthrough.
+
 ## 0.29.11
 - New: delete a playthrough from every device (asks first).
 
