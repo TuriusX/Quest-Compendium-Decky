@@ -3,6 +3,8 @@
 // talking; A again sends now, B cancels), the reply written and read by the game's narrator, X Go deeper (a full answer
 // in Ask, also the big button under the reply, or say "tell me more"), Y Say it again. Two quick questions and Type instead (a dialog: owner, Dec 1 2026) sit under it. (Help me
 // here was taken out on Dec 1 2026, owner: "It is not needed anymore in these apps.")
+// Dec 7 2026 (owner: "Go with Quick and Full, start in Full"): Talk is shown as Quick, Ask as Full, Go deeper as Full
+// answer; each reply is labelled Quick answer, and an empty Quick tab says what it gives and where the rest is.
 import { DialogButton, Focusable, PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
 import { FaChevronRight, FaKeyboard, FaMicrophone, FaRegCommentDots, FaSearchPlus } from "react-icons/fa";
 import { useT } from "../i18n";
@@ -38,6 +40,8 @@ export function TalkTab({ ctx, ready, canListen, onDeeper }: {
   const micSub = s.phase === "listening" ? t("talkt.listeningSub") : s.phase === "thinking" ? "" : t("talkt.pressSub");
   // The last two exchanges, oldest first, then the reply being written.
   const shown = s.msgs.slice(-4);
+  // Each reply is labelled a quick answer (owner, Dec 7 2026); with Immersive on, the narrator is named after it.
+  const who = prefs.immersive ? `${t("talkt.reply")} · ${t("talkt.narrator")}` : t("talkt.reply");
 
   return (
     <PanelSection>
@@ -58,7 +62,7 @@ export function TalkTab({ ctx, ready, canListen, onDeeper }: {
               autoFocus
               onActivate={mic}
               onClick={mic}
-              onOKActionDescription={s.phase === "listening" ? t("talkt.sendNow") : t("tab.talk")}
+              onOKActionDescription={s.phase === "listening" ? t("talkt.sendNow") : t("talk.button")}
               onCancelButton={s.phase === "listening" ? () => void cancelListening() : undefined}
               onCancelActionDescription={s.phase === "listening" ? t("talkt.cancel") : undefined}
             >
@@ -70,11 +74,19 @@ export function TalkTab({ ctx, ready, canListen, onDeeper }: {
             <div className="qc-note qc-muted">{t("talkt.noMic")}</div>
           )}
 
+          {/* Nothing said yet: what Quick gives, and where the rest is (owner, Dec 7 2026). */}
+          {shown.length === 0 && !s.live && (
+            <div className="qc-empty qc-mode-empty">
+              <div className="qc-mode-empty-title">{ctx.game?.name ? t("talkt.emptyTitle", { game: ctx.game.name }) : t("talkt.emptyTitleNoGame")}</div>
+              {canListen ? t("talkt.emptyBody") : t("talkt.emptyBodyTyped")}
+            </div>
+          )}
+
           {(shown.length > 0 || s.live) && (
             <div className="qc-talk-conv">
               {shown.map((m) => (
                 <div key={m.id} className={m.role === "user" ? "qc-talk-you" : "qc-talk-ai"}>
-                  {m.role === "assistant" && <div className="qc-talk-who">{prefs.immersive ? t("talkt.narrator") : t("talkt.reply")}</div>}
+                  {m.role === "assistant" && m.text !== DEEPER_NOTE && <div className="qc-talk-who">{who}</div>}
                   {m.text === DEEPER_NOTE ? t("talkt.deeperNote") : m.text}
                 </div>
               ))}
@@ -82,7 +94,7 @@ export function TalkTab({ ctx, ready, canListen, onDeeper }: {
                 <>
                   {s.live.q && <div className="qc-talk-you">{s.live.q}</div>}
                   <div className="qc-talk-ai qc-talk-writing">
-                    <div className="qc-talk-who">{prefs.immersive ? t("talkt.narrator") : t("talkt.reply")}</div>
+                    <div className="qc-talk-who">{who}</div>
                     {s.live.text || "…"}
                   </div>
                 </>

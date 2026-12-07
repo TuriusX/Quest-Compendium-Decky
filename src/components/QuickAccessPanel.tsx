@@ -765,7 +765,8 @@ export function QuickAccessPanel() {
     </PanelSection>
   );
 
-  // ---- The Talk tab (first since Dec 1 2026): talk to the game's narrator; Go deeper is a full answer in Ask ----
+  // ---- The Quick tab (was Talk; second since Dec 7 2026, Full first): talk to the game's narrator; Full answer (was Go
+  // deeper) asks again in Full ----
   const talkGame = game && !game.ask ? { name: game.name, appId: game.appId } : (() => {
     const name = fallbackGameName(chat.gameKey);
     return name ? { name, appId: 0 } : null;
@@ -930,13 +931,20 @@ export function QuickAccessPanel() {
         {showSub && q && !q.isPremium && <PremiumQR linked={!!ps?.linked} startOpen />}
         <PanelSectionRow>
           <Focusable className="qc-tabs" flow-children="horizontal">
-            {([["talk", t("tab.talk")], ["companion", t("tab.ask")], ["log", t("tab.log")], ["browser", t("tab.guides")]] as const).map(([id, label]) => (
+            {/* Full first, then Quick (owner, Dec 7 2026: Talk is now Quick and Ask is now Full, as the desktop and web app). */}
+            {([["companion", t("tab.ask")], ["talk", t("tab.talk")], ["log", t("tab.log")], ["browser", t("tab.guides")]] as const).map(([id, label]) => (
               <DialogButton key={id} className={tab === id ? "qc-tab qc-tab-active" : "qc-tab"} onClick={() => setTab(id)}>
                 {label}
               </DialogButton>
             ))}
           </Focusable>
         </PanelSectionRow>
+        {/* What each mode gives, always under the tabs (players stayed in Quick and never found the full answer). */}
+        {(tab === "talk" || tab === "companion") && (
+          <PanelSectionRow>
+            <div className="qc-mode-line">{t(tab === "talk" ? "modeline.quick" : "modeline.full")}</div>
+          </PanelSectionRow>
+        )}
       </PanelSection>
 
       {tab === "talk" ? (
@@ -963,6 +971,15 @@ export function QuickAccessPanel() {
                   {recap.recap.lastAsked && <div className="qc-recap-asked">{t("recap.lastAsked", { q: recap.recap.lastAsked })}</div>}
                   <DialogButton className="qc-mini-btn" style={{ marginTop: 6 }} onClick={closeRecap}>{t("recap.gotIt")}</DialogButton>
                 </Focusable>
+              </PanelSectionRow>
+            )}
+            {/* Nothing asked yet: what Full gives (owner, Dec 7 2026). */}
+            {!showAnswerSection && !(recap && recap.key === getChat().gameKey) && (
+              <PanelSectionRow>
+                <div className="qc-empty qc-mode-empty">
+                  <div className="qc-mode-empty-title">{t("ask.emptyTitle")}</div>
+                  {t("ask.emptyBody")}
+                </div>
               </PanelSectionRow>
             )}
             {answerRows}

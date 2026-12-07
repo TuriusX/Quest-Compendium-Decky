@@ -54,8 +54,20 @@ export interface PageDoc {
   note?: string;
 }
 
-/** The panel's tabs: Talk (first since Dec 1 2026), Ask ("companion"), Quest log and Guides ("browser"). */
+/**
+ * The panel's tabs: Full ("companion", was Ask), Quick ("talk", was Talk), Quest log and Guides ("browser"). Owner, Dec 7
+ * 2026: "Go with Quick and Full, start in Full": a new player opens on Full; after that the panel opens on whichever of
+ * Quick and Full was used last.
+ */
 export type Tab = "talk" | "companion" | "log" | "browser";
+const MODE_TAB_KEY = "qc-mode-tab";
+function startTab(): Tab {
+  try {
+    return localStorage.getItem(MODE_TAB_KEY) === "talk" ? "talk" : "companion";
+  } catch {
+    return "companion";
+  }
+}
 type View = "home" | "results" | "page";
 
 interface Snapshot {
@@ -78,7 +90,7 @@ export interface BrowserState extends Snapshot {
 }
 
 let state: BrowserState = {
-  tab: "talk",
+  tab: startTab(),
   view: "home",
   query: "",
   results: [],
@@ -113,7 +125,17 @@ export function useBrowser(): BrowserState {
   return snap;
 }
 
-export const setTab = (tab: Tab) => set({ tab });
+export const setTab = (tab: Tab) => {
+  // Quick or Full: remembered, so the panel opens there next time (the quest log and Guides aren't).
+  if (tab === "talk" || tab === "companion") {
+    try {
+      localStorage.setItem(MODE_TAB_KEY, tab);
+    } catch {
+      /* this session only */
+    }
+  }
+  set({ tab });
+};
 
 const snapshot = (): Snapshot => ({ view: state.view, query: state.query, results: state.results, page: state.page });
 

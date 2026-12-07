@@ -439,6 +439,10 @@ const CSS = `
 .qc-mini > .qc-mini-btn.gpfocus, .qc-mini > .qc-mini-btn:focus-visible, .qc-mini > .qc-mini-btn:hover, .qc-vote-btn.gpfocus, .qc-vote-btn:focus-visible, .qc-vote-btn:hover { background: rgba(168,127,251,.16) !important; border-color: ${PURPLE} !important; }
 .qc-mini > .qc-read-btn { color: #d9c8ff !important; }
 .qc-empty { font-size: 13px; color: #b9b2d6; line-height: 1.45; padding: 4px 2px; }
+/* Quick and Full (owner, Dec 7 2026): the line under the tabs saying what the mode gives, and the empty state's title. */
+.qc-mode-line { font-size: 11.5px; color: #9d96b8; line-height: 1.35; padding: 0 2px; margin-top: -2px; }
+.qc-mode-empty { text-align: center; padding: 6px 4px; }
+.qc-mode-empty-title { font-size: 14px; font-weight: 800; color: #f4f1ff; margin-bottom: 3px; }
 .qc-talking { outline: 2px solid ${PURPLE}; }
 .qc-speak { width: 100% !important; display: flex !important; align-items: center; justify-content: center; gap: 10px; min-height: 42px !important; padding: 6px 12px !important; border-radius: 12px !important; background: ${PURPLE} !important; color: #120d1f !important; font-weight: 800 !important; font-size: 15px !important; box-shadow: 0 0 12px rgba(168,127,251,.35); }
 .qc-speak-dot { display: inline-flex; align-items: center; justify-content: center; }
