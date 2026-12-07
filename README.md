@@ -1,8 +1,8 @@
 # Quest Compendium for Steam Deck
 
-Stuck in a game on your Deck? Open the Quick Access menu, press A and just ask. The game's narrator answers out loud
-while the words appear, and you never leave the game. Want the full story? **Go deeper** gives you a complete answer
-with a screenshot of where you are. For any game, including ones you stream.
+Stuck in a game on your Deck? Open the Quick Access menu and ask. **Full** gives you the thorough answer, with a
+screenshot of where you are, pictures and sources. **Quick** answers out loud in a few seconds while the words appear,
+and you never leave the game. For any game, including ones you stream.
 
 This is the Steam Deck companion to [Quest Compendium](https://github.com/TuriusX/Quest-Compendium) for Windows and the
 [web app](https://questcompendium.com). It is a [Decky Loader](https://decky.xyz) plugin. One account works on all three.
@@ -14,11 +14,10 @@ This is the Steam Deck companion to [Quest Compendium](https://github.com/Turius
 
 ## Features
 
-- **Talk.** Press A and say it: a quick spoken back-and-forth that sees your game. Say "tell me more" or press
-  **Go deeper** for the full answer.
-- **Ask.** Type or speak a question for a full answer with a screenshot, read aloud, with the picture or video that
-  helps and the sources it came from. Talk and Ask share one conversation per playthrough.
-- **Previously on….** Come back to a game and get caught up on where you were.
+- **Full.** Type or speak a question for the thorough answer with a screenshot, read aloud, with the picture or video
+  that helps and the sources it came from. It's where the panel opens.
+- **Quick.** Press A and say it: a short spoken answer in a few seconds that sees your game. Say "tell me more" or
+  press **Full answer** for the full one. Quick and Full share one conversation per playthrough.
 - **Worth getting here.** For the area you're in, the gear, spells, quests and people worth your time, best first, with
   an item card for each: a picture, where and how to get it, and its wiki page.
 - **Achievement help.** The Steam achievements you still need, easiest first. Press one for how to get it and where,
@@ -39,9 +38,9 @@ This is the Steam Deck companion to [Quest Compendium](https://github.com/Turius
 
 | | A day |
 |---|---|
-| Guest (no sign-in) | 3 questions and 6 Talk replies |
-| Free (linked account) | 5 questions and 12 Talk replies |
-| Premium, $4.99 a month or $39.99 a year | 25 questions and 50 Talk replies, unused ones carry over |
+| Guest (no sign-in) | 3 full answers and 6 quick answers |
+| Free (linked account) | 5 full answers and 12 quick answers |
+| Premium, $4.99 a month or $39.99 a year | 25 full answers and 50 quick answers, unused ones carry over |
 
 Your Premium plan is shared with the Windows app and the web app.
 
@@ -80,10 +79,10 @@ Alternatively, download `quest-compendium-decky.zip` from the [Releases](../../r
 ## Using it
 
 1. Start a game, open the Quick Access menu, and open Quest Compendium.
-2. In **Talk**, press A and say your question. The reply is spoken and written out; press **Go deeper** (or say "tell
-   me more") for the full answer.
-3. In **Ask**, type or speak a question for a full answer. Open it full screen to scroll with the D-pad, with its
-   picture or video and its sources.
+2. In **Full**, type or speak a question for the thorough answer. Open it full screen to scroll with the D-pad, with
+   its picture or video and its sources.
+3. In **Quick**, press A and say your question. The answer is spoken and written out in a few seconds; press **Full
+   answer** (or say "tell me more") for the full one.
 4. Once an answer knows where you are, **Worth getting here** fills in. The first time anyone asks about an area it
    says "Finding what's worth getting here…" for a moment.
 
@@ -106,7 +105,7 @@ No screenshot, recording or question leaves your Deck until you ask or talk.
 - **When you open a source or wiki page:** the plugin downloads that page (only that page) to show it in its reader.
 - **When you talk:** your recording, the name of the running game, your recent conversation and one screenshot of the
   game, which is only read when your words are about the screen.
-- **When you open the panel:** a request checks your remaining daily questions (your guest ID or linked account only).
+- **When you open the panel:** a request checks your remaining daily answers (your guest ID or linked account only).
   If an answer has found where you are, the game's name and that place's name are sent to look up
   what's worth getting there (no screenshot, no question).
 - **Stored on your Deck:** your settings, a random guest ID, and (if linked) sign-in tokens, in Decky's settings folder for
