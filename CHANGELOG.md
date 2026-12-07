@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.30.0
+- Talk is now Quick and Ask is now Full, with a line under the tabs saying what each gives.
+- The panel opens in Full; it remembers the mode you used last.
+- Quick replies are labelled "Quick answer", with a "Full answer" button for the whole thing.
+
 ## 0.29.12
 - Talk and Ask now know what each other said in the same playthrough.
 
