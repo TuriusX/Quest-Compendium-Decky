@@ -1,57 +1,49 @@
 # Quest Compendium for Steam Deck
 
-An AI game companion in your Quick Access menu. Stuck? Tap a question like **"What should I do next?"**, hold to talk,
-or type your own, and Quest Compendium looks at your game and answers, without leaving the game. For any game.
+Stuck in a game on your Deck? Open the Quick Access menu, press A and just ask. The game's narrator answers out loud
+while the words appear, and you never leave the game. Want the full story? **Go deeper** gives you a complete answer
+with a screenshot of where you are. For any game, including ones you stream.
 
-This is the Steam Deck companion to [Quest Compendium](https://github.com/TuriusX/Quest-Compendium) for Windows
-([questcompendium.com](https://questcompendium.com)). It is a [Decky Loader](https://decky.xyz) plugin.
+This is the Steam Deck companion to [Quest Compendium](https://github.com/TuriusX/Quest-Compendium) for Windows and the
+[web app](https://questcompendium.com). It is a [Decky Loader](https://decky.xyz) plugin. One account works on all three.
 
 <p>
-  <img src="docs/panel.jpg" width="360" alt="The Quick Access panel: Help me here, and what's worth getting in the area, with an item's card open">
+  <img src="docs/panel.jpg" width="360" alt="The Quick Access panel: what's worth getting in the area, with an item's card open">
   <img src="docs/answer.jpg" width="360" alt="An answer with its sources: the wiki pages it came from">
 </p>
 
 ## Features
 
-- **Sees your game.** Sends one screenshot of the game layer (using gamescope's default screenshot mode), so answers
-  match what's on screen. You can turn this off.
-- **Help me here.** One press looks at your screen (the map, your journal, place names), works out where you are and
-  what you're doing, and shows a video or picture for it. It has its own daily allowance, so it doesn't use up your
-  questions.
+- **Talk.** Press A and say it: a quick spoken back-and-forth that sees your game. Say "tell me more" or press
+  **Go deeper** for the full answer.
+- **Ask.** Type or speak a question for a full answer with a screenshot, read aloud, with the picture or video that
+  helps and the sources it came from. Talk and Ask share one conversation per playthrough.
+- **Previously on….** Come back to a game and get caught up on where you were.
 - **Worth getting here.** For the area you're in, the gear, spells, quests and people worth your time, best first, with
-  rarity in loot colours and a warning on anything you can miss. Press an item for its card: a picture, where and how
-  to get it, and its wiki page. Works for any game; only things trusted sources back are listed.
-- **Achievements here.** The area's Steam achievements, with the ones you're about to lose first.
-- **Pictures and videos.** When it helps, an answer comes with a wiki picture of the thing, or a video that starts at
-  the right moment and plays full screen in the plugin's own player (Steam's browser as an option). No game needs to
-  be running.
-- **Sources.** Under an answer, the wiki and guide pages it came from, opening in the plugin's own full-screen reader
-  (Steam's browser as an option). Pictures open full screen too.
-- **Quest log tab.** The steps from your latest answer, with Next turn in a fight. The panel's tabs: Ask, Quest log
-  and Guides.
-- **Marked screenshots.** Answers about your screen show the screenshot with the spots the AI points at, numbered.
-- **Fast or Pro, and two styles.** Fast for quick answers, Pro for harder ones. Standard, or Roleplay (in-universe,
-  spoiler-friendly hints).
-- **Check for updates.** In Settings, any time: up to date, or the new version with Update now.
+  an item card for each: a picture, where and how to get it, and its wiki page.
+- **Achievement help.** The Steam achievements you still need, easiest first. Press one for how to get it and where,
+  then ask about it or watch how it's done. Read from Steam's own files on your Deck, no public profile needed.
+- **Pictures and videos.** Videos start at the right moment and play full screen in the plugin's own player. No game
+  needs to be running.
+- **Guides tab.** A guide browser in the menu: search or type any guide's address, keep up to 3 pages open, save your
+  own guides for each game, with ads blocked. Jump back into the game and pick up where you left off.
+- **Streaming games.** On GeForce NOW, Xbox Cloud Gaming, Moonlight, Chiaki and other streaming apps it works out which
+  game you're actually playing.
 - **Light on your Deck.** With the Quick Access menu closed, the plugin does next to nothing. Settings has a
-  Performance check (Steam's frame times and the plugin's memory, measured on the Deck, nothing sent).
-- **Controller-friendly.** Preset questions, hold to talk, the on-screen keyboard for your own, and full answers you can
-  read by pressing down in the Quick Access panel. A full-screen view shows the whole conversation.
-- **Guides tab.** One-tap guide sites (GameFAQs, Neoseeker, Fandom, IGN, Reddit, YouTube, or your own) open in a guide
-  browser that stays open while you play: jump back into the game, then **Resume guide** right where you left off.
-- **Works right away.** Try it as a guest with no sign-in. To use Premium, link your Quest Compendium account by
-  scanning a QR code with your phone (the **Subscribe** button shows one for the Premium plans).
-- **Per-game conversations.** Follow-up questions keep context; a new game starts a fresh conversation.
+  Performance check (measured on the Deck, nothing sent).
+- **Works right away.** Try it as a guest. Link your account by scanning a QR code with your phone to keep your
+  playthrough on all your devices.
+- **Nine languages:** English, Spanish, Portuguese, German, French, Russian, Japanese, Korean and Chinese.
 
 ## Free and Premium
 
-| | Questions a day |
+| | A day |
 |---|---|
-| Guest (no sign-in) | 1 Pro + 3 Fast |
-| Free (linked account) | 2 Pro + 5 Fast |
-| Premium, $4.99 a month or $39.99 a year | 8 Pro + 25 Fast, unused ones carry over (up to 100) |
+| Guest (no sign-in) | 3 questions and 6 Talk replies |
+| Free (linked account) | 5 questions and 12 Talk replies |
+| Premium, $4.99 a month or $39.99 a year | 25 questions and 50 Talk replies, unused ones carry over |
 
-Your Premium plan is shared with the Windows app.
+Your Premium plan is shared with the Windows app and the web app.
 
 ## Requirements
 
@@ -88,12 +80,12 @@ Alternatively, download `quest-compendium-decky.zip` from the [Releases](../../r
 ## Using it
 
 1. Start a game, open the Quick Access menu, and open Quest Compendium.
-2. Tap **Help me here** to find where you are, or tap a preset question, hold to talk or type your own, then **Ask**.
-   The Pro model is smarter but slower (it can take up to a minute).
-3. Tap **Read full answer** for a full-screen view you can scroll with the D-pad, with the answer's picture or video
-   and its sources.
-4. Once Help me here or an answer knows where you are, **Worth getting here** fills in under it. The first time anyone
-   asks about an area it says "Finding what's worth getting here…" for a moment.
+2. In **Talk**, press A and say your question. The reply is spoken and written out; press **Go deeper** (or say "tell
+   me more") for the full answer.
+3. In **Ask**, type or speak a question for a full answer. Open it full screen to scroll with the D-pad, with its
+   picture or video and its sources.
+4. Once an answer knows where you are, **Worth getting here** fills in. The first time anyone asks about an area it
+   says "Finding what's worth getting here…" for a moment.
 
 ### Linking your account
 
@@ -103,7 +95,7 @@ a small daily allowance.
 
 ## Privacy: what gets sent
 
-No screenshot or question leaves your Deck until you tap Ask or Help me here.
+No screenshot, recording or question leaves your Deck until you ask or talk.
 
 - **When you ask:** your question, the name of the running game, up to your last 10 conversation turns, and (if
   "Include screenshot" is on) one screenshot are sent to the Quest Compendium server, which forwards them to
@@ -112,9 +104,10 @@ No screenshot or question leaves your Deck until you tap Ask or Help me here.
   remembered on your Deck).
 - **When you press Watch:** the video plays from YouTube's privacy-enhanced player (youtube-nocookie.com).
 - **When you open a source or wiki page:** the plugin downloads that page (only that page) to show it in its reader.
-- **When you tap Help me here:** one screenshot and the name of the running game, to work out where you are.
+- **When you talk:** your recording, the name of the running game, your recent conversation and one screenshot of the
+  game, which is only read when your words are about the screen.
 - **When you open the panel:** a request checks your remaining daily questions (your guest ID or linked account only).
-  If Help me here or an answer has found where you are, the game's name and that place's name are sent to look up
+  If an answer has found where you are, the game's name and that place's name are sent to look up
   what's worth getting there (no screenshot, no question).
 - **Stored on your Deck:** your settings, a random guest ID, and (if linked) sign-in tokens, in Decky's settings folder for
   this plugin, readable only by your user. Unlink from the Account section to remove the tokens.
@@ -128,7 +121,7 @@ The server's own data handling is described in the [Quest Compendium privacy pol
 - **HTTPS is always checked.** Every connection verifies the server's certificate, using the system's certificate
   bundle (or Python's own when that's missing). Certificate checking is never turned off.
 - **System tools it runs:** `gamescopectl` (the screenshot), `ffmpeg` (shrinking the screenshot) and `pw-record` or
-  `arecord` (hold to talk), only when you press Ask, Help me here, Test screenshot or hold to talk. They run with the dynamic-loader
+  `arecord` (hold to talk), only when you ask, talk or press Test screenshot. They run with the dynamic-loader
   variables (`LD_*`) removed, because Decky's own bundled libraries would otherwise be loaded into them; nothing is
   added to your system, startup files or services.
 - **What it reads on your Deck:** the game layer's screenshot when you ask; for emulators, the running emulator's
