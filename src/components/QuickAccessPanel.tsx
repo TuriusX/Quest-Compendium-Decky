@@ -25,6 +25,7 @@ import { forgetPlace, lastPlace, rememberPlace } from "../qcGuides";
 import { guideContextFor } from "../guideHere";
 import { MissablesHere } from "./MissablesHere";
 import { setTab, useBrowser } from "../browser";
+import { ONE_TAB } from "../oneTab";
 import { aiLanguageName, setLocaleSetting, useT } from "../i18n";
 import { ANSWER_ROUTE, openPage, SETTINGS_ROUTE } from "../routes";
 import { dropBefore, forgetConversation, getChat, hideDrawn, hideVisual, keepRecentShots, lastAnswerTurn, lastMarkedAnswer, lastQuestion, mergeQuota, resetConversation, setChat, setTurnDrawn, setTurnVisual, startedOverAt, switchConversation, useChat } from "../store";
@@ -330,7 +331,7 @@ export function QuickAccessPanel() {
    */
   // (Help me here was taken out on Dec 1 2026, owner: "It is not needed anymore in these apps.")
 
-  const submit = async (question: string, opts: { shot?: boolean; quick?: QuickId; audio?: string } = {}) => {
+  const submit = async (question: string, opts: { shot?: boolean; quick?: QuickId; audio?: string; noChat?: boolean } = {}) => {
     const q = question.trim();
     if (!q || getChat().busy || !ps) return;
     const running = currentGame() ?? game;
@@ -365,6 +366,7 @@ export function QuickAccessPanel() {
       ...(opts.quick ? { quick: opts.quick } : {}),
       ...(opts.audio ? { audio: opts.audio } : {}),
       ...(objNow ? { objective: { title: objNow.title, steps: objNow.steps } } : {}),
+      ...(opts.noChat ? { noChat: true } : {}),
     };
     setWorking({ shot: !!req.includeScreenshot, model: nextKind });
     setModelNote("");
@@ -400,6 +402,8 @@ export function QuickAccessPanel() {
         if (res.screenshot === "attached") answerTurn.sawShot = true;
         if (res.qtype) answerTurn.qtype = res.qtype;
         if (res.modelUsed) answerTurn.model = res.modelUsed;
+        // A quick reply (one question tab): "Answer in full" under it.
+        if (res.chat) answerTurn.chat = true;
         if (res.shot && res.points?.length) {
           answerTurn.shot = res.shot;
           answerTurn.points = res.points;
@@ -425,13 +429,15 @@ export function QuickAccessPanel() {
           const looks = (res.objectiveLooksDone ?? []).filter((i) => !done.has(i) && !!ot.steps?.[i]);
           before[objNow.index] = { ...ot, doneSteps: [...done].sort((a, b) => a - b), looksDone: looks.length ? Math.min(...looks) : undefined };
         }
-        patch.history = keepRecentShots([...before, { role: "user", text: q, at: askedAt, mid: deckMid(answerTurn.visualId!) }, answerTurn]);
+        // (A spoken question: the words the server wrote out, not "Voice message".)
+        const askedText = opts.audio && res.heard ? res.heard : q;
+        patch.history = keepRecentShots([...before, { role: "user", text: askedText, at: askedAt, mid: deckMid(answerTurn.visualId!) }, answerTurn]);
         // The account (linked Decks): this question and answer go to the game's space, so the desktop app and the web
         // app show it too (main.py save_turn; a guest's stay on this Deck).
         if (liveGame) {
           void saveTurn({
             game: liveGame,
-            turn: { id: answerTurn.visualId!, q: opts.audio ? "" : q, voice: !!opts.audio, at: askedAt, answer: res.text, model: res.modelUsed, title: res.title, steps: res.steps, combat: res.combat, sources: res.sourceLinks },
+            turn: { id: answerTurn.visualId!, q: opts.audio ? res.heard || "" : q, voice: !!opts.audio, at: askedAt, answer: res.text, model: res.modelUsed, title: res.title, steps: res.steps, combat: res.combat, sources: res.sourceLinks },
             place: res.place?.name ? res.place : null,
           }).catch(() => {});
         }
@@ -649,6 +655,12 @@ export function QuickAccessPanel() {
             <PanelSectionRow>
               <Focusable className="qc-mini" flow-children="horizontal">
                 <VoteButtons info={{ turn: last.turn, turnIndex: last.index, question: asked ?? "", game: game?.name ?? "" }} />
+                {/* A quick reply (one question tab, Dec 13 2026): its question asked properly, for the whole answer. */}
+                {last.turn.chat && asked && asked !== "Voice message" && (
+                  <DialogButton className="qc-mini-btn" disabled={chat.busy} onClick={() => void submit(asked, { shot: true, noChat: true })}>
+                    {t("one.answerInFull")}
+                  </DialogButton>
+                )}
                 <DialogButton className="qc-mini-btn" onClick={() => openPage(ANSWER_ROUTE)}>
                   {last.turn.sourceLinks?.length ? t("answer.fullSources", { n: last.turn.sourceLinks.length }) : t("answer.full")}
                 </DialogButton>
@@ -942,7 +954,8 @@ export function QuickAccessPanel() {
         <PanelSectionRow>
           <Focusable className="qc-tabs" flow-children="horizontal">
             {/* Full first, then Quick (owner, Dec 7 2026: Talk is now Quick and Ask is now Full, as the desktop and web app). */}
-            {([["companion", t("tab.ask")], ["talk", t("tab.talk")], ["log", t("tab.log")], ["browser", t("tab.guides")]] as const).map(([id, label]) => (
+            {/* (One question tab, Dec 13 2026: Ask, Quest log, Guides.) */}
+            {(ONE_TAB ? [["companion", t("tab.one")], ["log", t("tab.log")], ["browser", t("tab.guides")]] as const : [["companion", t("tab.ask")], ["talk", t("tab.talk")], ["log", t("tab.log")], ["browser", t("tab.guides")]] as const).map(([id, label]) => (
               <DialogButton key={id} className={tab === id ? "qc-tab qc-tab-active" : "qc-tab"} onClick={() => setTab(id)}>
                 {label}
               </DialogButton>
@@ -950,14 +963,14 @@ export function QuickAccessPanel() {
           </Focusable>
         </PanelSectionRow>
         {/* What each mode gives, always under the tabs (players stayed in Quick and never found the full answer). */}
-        {(tab === "talk" || tab === "companion") && (
+        {!ONE_TAB && (tab === "talk" || tab === "companion") && (
           <PanelSectionRow>
             <div className="qc-mode-line">{t(tab === "talk" ? "modeline.quick" : "modeline.full")}</div>
           </PanelSectionRow>
         )}
       </PanelSection>
 
-      {tab === "talk" ? (
+      {tab === "talk" && !ONE_TAB ? (
         talkTab
       ) : tab === "browser" ? (
         <BrowserTab />

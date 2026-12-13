@@ -2199,7 +2199,12 @@ class Plugin:
             "language": req.get("language") if req.get("language") in AI_LANGUAGES else (s.get("language") or "English"),
             # Pro or Fast, picked next to Send (when it's used up today, the server answers with the other one).
             "answerModel": "fast" if req.get("answerModel") in ("fast", "flash") else "pro",
+            # One question tab (owner, Dec 13 2026): the server picks the quick reply (small talk, not counted) or a real
+            # answer, and writes a spoken question out first. noChat: "Answer in full" on a quick reply.
+            "oneTab": True,
         }
+        if req.get("noChat") is True:
+            payload["noChat"] = True
         self._remember_tz(req.get("timeZone"))
         if getattr(self, "_tz", ""):
             payload["timeZone"] = self._tz
@@ -2281,6 +2286,12 @@ class Plugin:
             # A guest's last question today: the sign-in card shows under this answer.
             if data.get("signInNudge") is True:
                 result["signInNudge"] = True
+            # One question tab: a quick reply, and a spoken question as the server wrote it out.
+            if data.get("chat") is True:
+                result["chat"] = True
+            heard = str(data.get("heard") or "").strip()[:1500]
+            if heard:
+                result["heard"] = heard
             # Which model answered; switched = the picked one was used up and the other answered.
             if data.get("answeredWith") in ("pro", "fast"):
                 result["answeredWith"] = data["answeredWith"]

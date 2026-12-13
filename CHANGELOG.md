@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.31.0
+- One Ask tab instead of Full and Quick: ask anything, and the plugin picks how much answer it needs. A quick "thanks" or "really?" gets a quick reply that doesn't use one of your questions, with "Answer in full" under it if you want more.
+- Spoken questions show the words you said.
+
 ## 0.30.1
 - While a Full answer is being worked on, the panel says what it's doing ("Searching the web…", or what it's checking).
 

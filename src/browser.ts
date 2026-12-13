@@ -9,6 +9,7 @@ import { Navigation } from "@decky/ui";
 import { useEffect, useState } from "react";
 import type { Block } from "./format";
 import { getLocale, t } from "./i18n";
+import { ONE_TAB } from "./oneTab";
 
 interface JsonFetch {
   ok: boolean;
@@ -63,7 +64,8 @@ export type Tab = "talk" | "companion" | "log" | "browser";
 const MODE_TAB_KEY = "qc-mode-tab";
 function startTab(): Tab {
   try {
-    return localStorage.getItem(MODE_TAB_KEY) === "talk" ? "talk" : "companion";
+    // One question tab (Dec 13 2026): no Quick tab; a remembered Quick opens Ask.
+    return !ONE_TAB && localStorage.getItem(MODE_TAB_KEY) === "talk" ? "talk" : "companion";
   } catch {
     return "companion";
   }

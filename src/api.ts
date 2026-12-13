@@ -143,6 +143,8 @@ export interface Turn {
   /** Answers only: the player reported it (Report this answer), and why. */
   reported?: ReportReason;
   /** Answers only: the kind of question it answers and the model that wrote it (sent with a 👍 / 👎). */
+  /** A quick reply (one question tab, Dec 13 2026): "Answer in full" asks its question properly. */
+  chat?: boolean;
   qtype?: string;
   model?: string;
   /** Answers only: the player's 👍 / 👎, and what was wrong (a 👎's optional reason). */
@@ -181,10 +183,16 @@ export interface AskRequest {
   audio?: string;
   /** The quest log's objective: the latest answer's steps not removed, by index (the answer can say which are done). */
   objective?: { title: string; steps: { i: number; text: string }[] };
+  /** "Answer in full" on a quick reply (one question tab): a real answer, never the quick reply again. */
+  noChat?: boolean;
 }
 
 export interface AskResult {
   ok: boolean;
+  /** A quick reply (one question tab, Dec 13 2026: small talk or a short follow-up); not counted. */
+  chat?: boolean;
+  /** A spoken question as the server wrote it out. */
+  heard?: string;
   /** Steps of the objective the question said are done (moved off), or the screenshot shows finished (offered). */
   objectiveDone?: number[];
   objectiveLooksDone?: number[];
