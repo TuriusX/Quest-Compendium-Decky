@@ -2119,6 +2119,58 @@ class Plugin:
         await self._http("POST", "/api/visual/event", body=body, token=token, timeout_s=15)
         return {"ok": True}
 
+    async def _ask_streamed(self, payload: Dict[str, Any], token: str) -> Tuple[int, Dict[str, Any]]:
+        """The question as _http would send it, but streamed (the server's /api/chat with stream: true, as the desktop
+        asks): what the answer is doing before it's written ("Tracking Barcus's travels", or that it's searching the
+        web) goes to the panel as "qc_ask_step" events (owner, Dec 12 2026: "I like how the web app tells the player
+        what its doing as its searching for the answer but I don't think the desktop or deck version does that").
+        The answer itself comes last, in the "done" line, with the same body as without streaming. Returns
+        (status, json) as _http does."""
+        headers = {"User-Agent": f"QuestCompendiumDeck/{decky.DECKY_PLUGIN_VERSION}", "Authorization": f"Bearer {token}", "Accept": "application/x-ndjson"}
+        if getattr(self, "_tz", ""):
+            headers["x-qc-tz"] = self._tz
+        if self.state.get("device_id"):
+            headers["x-qc-device"] = self.state["device_id"]
+        done: Dict[str, Any] = {}
+        try:
+            timeout = aiohttp.ClientTimeout(total=CHAT_TIMEOUT_S)
+            connector = aiohttp.TCPConnector(ssl=self._ssl)
+            async with aiohttp.ClientSession(timeout=timeout, connector=connector) as session:
+                async with session.post(f"{self._api_base()}/api/chat", json={**payload, "stream": True}, headers=headers) as resp:
+                    if "ndjson" not in (resp.headers.get("Content-Type") or ""):
+                        # Not streamed (sign-in refused, an error page, an older server): read as _http does.
+                        try:
+                            data = await resp.json(content_type=None)
+                        except Exception:  # noqa: BLE001
+                            data = {"error": f"Unexpected response from the server (HTTP {resp.status})."}
+                        return resp.status, data if isinstance(data, dict) else {"error": "Unexpected response from server"}
+                    async for raw in resp.content:
+                        try:
+                            line = json.loads(raw.decode("utf-8", "replace").strip() or "null")
+                        except ValueError:
+                            continue
+                        if not isinstance(line, dict):
+                            continue
+                        kind = line.get("t")
+                        if kind == "done":
+                            done = line
+                        elif kind == "step" and isinstance(line.get("text"), str) and line["text"].strip():
+                            await decky.emit("qc_ask_step", {"text": line["text"].strip()[:120]})
+                        elif kind == "searching":
+                            await decky.emit("qc_ask_step", {"searching": True})
+        except asyncio.TimeoutError:
+            return 0, {"error": "The server took too long to respond."}
+        except aiohttp.ClientConnectorCertificateError as e:
+            decky.logger.warning(f"Network error on /api/chat: {type(e).__name__}: {str(e)[:200]}")
+            return 0, {"error": "Couldn't verify the server's security certificate (TLS). Details are in the plugin log."}
+        except aiohttp.ClientError as e:
+            decky.logger.warning(f"Network error on /api/chat: {type(e).__name__}: {str(e)[:200]}")
+            return 0, {"error": f"Can't reach the Quest Compendium server ({type(e).__name__}). Check your connection."}
+        if not done:
+            return 0, {"error": "The answer stopped before it finished. Try again."}
+        status = _to_int(done.get("status")) or 0
+        return status, {k: v for k, v in done.items() if k not in ("t", "status")}
+
     async def ask(self, req: Dict[str, Any]) -> Dict[str, Any]:
         if self._ask_lock.locked():
             return {"ok": False, "error": "Still working on your last question."}
@@ -2206,15 +2258,13 @@ class Plugin:
         if token is None:
             return {"ok": False, "error": notice}
 
-        status, data = await self._http("POST", "/api/chat", body=payload, token=token, timeout_s=CHAT_TIMEOUT_S)
+        status, data = await self._ask_streamed(payload, token)
         if status == 401 and not is_guest:
             # Token rejected (e.g. clock skew). Refresh once and retry.
             token, is_guest, notice2 = await self._bearer(force_refresh=True)
             notice = notice2 or notice
             if token is not None:
-                status, data = await self._http(
-                    "POST", "/api/chat", body=payload, token=token, timeout_s=CHAT_TIMEOUT_S
-                )
+                status, data = await self._ask_streamed(payload, token)
 
         result: Dict[str, Any] = {
             "screenshot": screenshot_state,

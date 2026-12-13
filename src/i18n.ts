@@ -549,6 +549,7 @@ const en: Dict = {
   "work.shot": "Took a screenshot of your game",
   "work.asking": "Writing the answer ({model})",
   "work.typical": "usually {s} s",
+  "work.searching": "Searching the web",
   "work.leave": "You can go back to the game. The answer waits here.",
   "answer.full": "Full answer",
   "answer.readAloud": "Read aloud",

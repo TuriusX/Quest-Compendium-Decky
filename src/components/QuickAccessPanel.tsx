@@ -48,7 +48,7 @@ import { PremiumQR, TrialEndsNote } from "./PremiumQR";
 import { DeckFacts } from "./DeckFacts";
 import { askVoicePress, askVoiceSend, setAskSender, useAskVoice } from "../askVoice";
 import { GamepadButton } from "@decky/ui";
-import { useQuickAccessVisible } from "@decky/api";
+import { addEventListener, removeEventListener, useQuickAccessVisible } from "@decky/api";
 import { GameArt } from "./GameArt";
 
 // How long an answer usually takes (seconds), for the working state's bar: a guide, not a promise.
@@ -67,6 +67,16 @@ function Working({ shot, model }: { shot: boolean; model: AnswerModel }) {
     const iv = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(iv);
   }, []);
+  // What the answer is doing before it's written (main.py _ask_streamed; owner, Dec 12 2026: "I like how the web app
+  // tells the player what its doing as its searching for the answer"): "Tracking Barcus's travels…", "Searching the web…".
+  const [step, setStep] = useState("");
+  useEffect(() => {
+    const l = addEventListener("qc_ask_step", ((e: { text?: string; searching?: boolean }) => {
+      if (e?.searching) setStep(t("work.searching"));
+      else if (typeof e?.text === "string" && e.text.trim()) setStep(e.text.trim());
+    }) as any);
+    return () => { removeEventListener("qc_ask_step", l as any); };
+  }, []);
   const secs = Math.floor((now - start) / 1000);
   const typical = TYPICAL_S[model];
   const pct = Math.min(95, Math.round((secs / typical) * 100));
@@ -77,7 +87,7 @@ function Working({ shot, model }: { shot: boolean; model: AnswerModel }) {
       )}
       <div className="qc-step qc-step-now">
         <i aria-hidden="true" />
-        <span>{t("work.askingQ")}</span>
+        <span>{step ? `${step}…` : t("work.askingQ")}</span>
         <span className="qc-step-time">{secs} s · {t("work.typical", { s: typical })}</span>
       </div>
       <div className="qc-bar"><b style={{ width: `${pct}%` }} /></div>

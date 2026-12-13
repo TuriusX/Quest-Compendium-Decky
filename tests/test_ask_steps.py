@@ -1,0 +1,71 @@
+"""Full answers on the Deck, streamed (Dec 12 2026, owner: "I like how the web app tells the player what its doing as its
+searching for the answer"): the REAL plugin backend (main.py ask) against a fake server that answers like the real one
+(/api/chat with stream: true: NDJSON step / searching / text lines, then "done"), and against one that doesn't stream
+(a refused sign-in).  python test_ask_steps.py"""
+import asyncio, json, os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "fakes"))
+sys.path.insert(0, os.path.join(HERE, ".."))
+from aiohttp import web
+import decky, main
+
+PORT = 3124
+seen = {}
+results = []
+def check(name, cond, detail=""):
+    results.append(cond)
+    print(("PASS  " if cond else "FAIL  ") + name + (f"   -> {detail}" if (detail and not cond) else ""))
+
+async def chat(req):
+    body = await req.json()
+    seen["chat"] = body
+    if body.get("question") == "refused":
+        return web.json_response({"error": "Unauthorized: Missing or invalid token"}, status=403)
+    if body.get("question") == "cut":
+        resp = web.StreamResponse(headers={"Content-Type": "application/x-ndjson; charset=utf-8"})
+        await resp.prepare(req)
+        await resp.write((json.dumps({"t": "step", "text": "Checking the map"}) + "\n").encode())
+        await resp.write_eof()
+        return resp
+    resp = web.StreamResponse(headers={"Content-Type": "application/x-ndjson; charset=utf-8"})
+    await resp.prepare(req)
+    lines = [{"t": "step", "text": "Checking Barcus's path"}, {"t": "searching"}, {"t": "step", "text": "Tracking Barcus's travels"},
+             {"t": "text", "add": "He's in "}, {"t": "text", "add": "Westcliff."},
+             {"t": "done", "status": 200, "text": "He's in Westcliff.", "modelUsed": "Pro", "answeredWith": "pro", "title": "Find Barcus",
+              "steps": [{"kind": "step", "text": "Go to Westcliff"}]}]
+    for l in lines:
+        await resp.write((json.dumps(l) + "\n").encode())
+        await asyncio.sleep(0.02)
+    await resp.write_eof()
+    return resp
+
+async def run():
+    app = web.Application()
+    app.router.add_post("/api/chat", chat)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "127.0.0.1", PORT).start()
+    p = main.Plugin()
+    await p._main()
+    p.state["settings"]["api_base"] = f"http://127.0.0.1:{PORT}"
+
+    decky.emitted.clear()
+    r = await p.ask({"question": "Where is Barcus?", "game": {"name": "Fable"}, "language": "English", "answerModel": "pro"})
+    b = seen.get("chat", {})
+    check("the question goes streamed", b.get("stream") is True and b.get("question") == "Where is Barcus?" and b.get("activeGame", {}).get("name") == "Fable", b)
+    ev = [e[1] for e in decky.emitted if e[0] == "qc_ask_step"]
+    check("what it's doing reaches the panel, in order", ev == [{"text": "Checking Barcus's path"}, {"searching": True}, {"text": "Tracking Barcus's travels"}], ev)
+    check("the finished answer comes back as before", r.get("ok") is True and r.get("text") == "He's in Westcliff." and r.get("answeredWith") == "pro"
+          and r.get("title") == "Find Barcus", r)
+
+    r = await p.ask({"question": "refused", "language": "English"})
+    check("a refused question (not streamed) reads as before", r.get("ok") is False and "Unauthorized" in str(r.get("error")), r)
+
+    r = await p.ask({"question": "cut", "language": "English"})
+    check("a stream that stops before the answer is an error, not a blank answer", r.get("ok") is False and "stopped" in str(r.get("error")), r)
+
+    await runner.cleanup()
+    print(f"\n{sum(results)}/{len(results)} passed")
+    sys.exit(0 if all(results) else 1)
+
+asyncio.run(run())
