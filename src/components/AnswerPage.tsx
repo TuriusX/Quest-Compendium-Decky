@@ -13,6 +13,7 @@ import { QuestLog } from "./QuestLog";
 import { PageHeader } from "./Brand";
 import { ReportButton, ReportedNote } from "./ReportAnswer";
 import { VoteButtons } from "./VoteButtons";
+import { modelLabel } from "../answerModel";
 
 /** Full-screen reader: the whole conversation for the current game, as a scrolling chat. */
 export function AnswerPage() {
@@ -62,6 +63,8 @@ export function AnswerPage() {
                   {t.sourceLinks && t.sourceLinks.length > 0 && <DeckSources links={t.sourceLinks} skip={(t.visual as any)?.page?.url} />}
                   {/* The answer's quest log (steps, or a fight's battle plan); ticks are shared with the panel. */}
                   <QuestLog turn={t} turnIndex={i} />
+                  {/* Which model answered, as under the panel's answer (owner, Dec 13 2026). */}
+                  {modelLabel(t.model) && <div className="qc-answer-kind qc-muted qc-answer-kind-end">{modelLabel(t.model)}</div>}
                   <Focusable style={{ marginTop: 8, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "flex-start" }} flow-children="horizontal">
                     <VoteButtons info={{ turn: t, turnIndex: i, question: turns.slice(0, i).reverse().find((x) => x.role === "user")?.text ?? "", game: game?.name ?? "" }} />
                     <ReportButton info={{ turn: t, turnIndex: i, question: turns.slice(0, i).reverse().find((x) => x.role === "user")?.text ?? "", game: game?.name ?? "" }} />
