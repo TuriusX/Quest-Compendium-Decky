@@ -1082,6 +1082,16 @@ class AdBlocker:
         self._http = None
 
 
+# Questions waiting to be saved to the account (save_turn): at most this many, the newest kept.
+TURN_QUEUE_MAX = 20
+
+
+def _retry_turn(status: int) -> bool:
+    """Worth sending again later: no answer at all (offline, timed out), signed out for a moment, too many at once, or a
+    server error. A request the server refuses (400, 413) would be refused again."""
+    return status == 0 or status in (401, 403, 408, 429) or status >= 500
+
+
 class Plugin:
     # ---- lifecycle ---------------------------------------------------------------------------
 
@@ -1606,14 +1616,47 @@ class Plugin:
 
     async def save_turn(self, req: Dict[str, Any]) -> Dict[str, Any]:
         """One question and its answer saved to the game's space on the account (the server's /api/account/turn), so the
-        desktop app and the web app show it too. Linked accounts only."""
-        token = await self._account_token()
-        if not token:
+        desktop app and the web app show it too. Linked accounts only. One that couldn't be saved (offline, the server
+        busy) waits on this Deck and is sent the next time the account is read or a question saved (audit B9, Dec 14
+        2026: it was lost, so the other devices never had it); the server keeps one copy per id."""
+        if not self.state.get("auth"):
             return {"ok": False, "guest": True}
+        token = await self._account_token()
+        if token:
+            await self._flush_turns(token)
+        ok, status = (await self._send_turn(token, req)) if token else (False, 0)
+        if not ok and _retry_turn(status):
+            self._queue_turn(req)
+            self._save()
+        return {"ok": ok, **({"queued": True} if not ok and _retry_turn(status) else {})}
+
+    async def _send_turn(self, token: str, req: Dict[str, Any]) -> "tuple[bool, int]":
         status, data = await self._http("POST", "/api/account/turn", body=req, token=token, timeout_s=SHORT_TIMEOUT_S)
         if status != 200:
             decky.logger.info(f"Question not saved to the account ({status}): {str(data.get('error') or '')[:120]}")
-        return {"ok": status == 200}
+        return status == 200, status
+
+    def _queue_turn(self, req: Dict[str, Any]) -> None:
+        turn = req.get("turn") if isinstance(req.get("turn"), dict) else {}
+        tid = str(turn.get("id") or "")
+        waiting = [x for x in (self.state.get("turnQueue") or []) if isinstance(x, dict) and str((x.get("turn") or {}).get("id") or "") != tid]
+        self.state["turnQueue"] = (waiting + [req])[-TURN_QUEUE_MAX:]
+
+    async def _flush_turns(self, token: str) -> None:
+        """Questions that couldn't be saved to the account: sent now, oldest first. One the server refuses for good (a bad
+        request) is let go; one that still can't get through stays."""
+        waiting = [x for x in (self.state.get("turnQueue") or []) if isinstance(x, dict)]
+        if not waiting:
+            return
+        left = []
+        for i, x in enumerate(waiting):
+            ok, status = await self._send_turn(token, x)
+            if not ok and _retry_turn(status):
+                # Still can't get through: the rest wait too (not one timeout each).
+                left = waiting[i:]
+                break
+        self.state["turnQueue"] = left[-TURN_QUEUE_MAX:]
+        self._save()
 
     async def account_turns(self, req: Dict[str, Any]) -> Dict[str, Any]:
         """The game's latest questions and answers on the account (any device's). Linked accounts only. erasedAt: when
@@ -1622,6 +1665,7 @@ class Plugin:
         if not token:
             return {"ok": False, "guest": True, "turns": []}
         await self._flush_erases(token)
+        await self._flush_turns(token)
         status, data = await self._http("POST", "/api/account/turns", body={"game": req.get("game"), "max": 20}, token=token, timeout_s=SHORT_TIMEOUT_S)
         if status != 200 or not isinstance(data.get("turns"), list):
             return {"ok": False, "turns": []}
@@ -1669,6 +1713,10 @@ class Plugin:
         except (TypeError, ValueError):
             app_id = 0
         e = {"game": {"name": name, "appId": app_id}, "at": int(time.time() * 1000)}
+        waiting = [x for x in (self.state.get("turnQueue") or []) if isinstance(x, dict)]
+        kept = [x for x in waiting if re.sub(r"\s+", " ", str(((x.get("game") or {}).get("name")) or "")).strip().lower() != name.lower()]
+        if len(kept) != len(waiting):
+            self.state["turnQueue"] = kept
         if not self.state.get("auth"):
             self._save()
             return {"ok": True, "guest": True}
