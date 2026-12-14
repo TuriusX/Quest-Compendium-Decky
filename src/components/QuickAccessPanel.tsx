@@ -300,11 +300,12 @@ export function QuickAccessPanel() {
   const closePrev = () => { if (prevReading) stopVoice(); setPrevReading(false); setPrev(null); };
   useEffect(() => {
     if (!ps) return;
-    const step = followGame(followKey, getChat().gameKey, { auto: ps.settings.auto_switch !== false, hasHistory: getChat().history.length > 0 });
+    const step = followGame(followKey, getChat().gameKey, { auto: ps.settings.auto_switch !== false, hasHistory: getChat().history.length > 0, busy: getChat().busy });
+    if (step === "wait") return; // (run again when the answer is in: chat.busy below)
     if (step === "switch") switchTo(followKey!);
     else if (step === "offer") setPendingSwitch(followKey!);
     else if (followKey !== undefined) setPendingSwitch(null);
-  }, [followKey, !!ps]);
+  }, [followKey, !!ps, chat.busy]);
   useEffect(() => {
     if (!switchedTo) return;
     const id = setTimeout(() => setSwitchedTo(null), 4000);
@@ -334,6 +335,7 @@ export function QuickAccessPanel() {
   const submit = async (question: string, opts: { shot?: boolean; quick?: QuickId; audio?: string; noChat?: boolean } = {}) => {
     const q = question.trim();
     if (!q || getChat().busy || !ps) return;
+    const askedIn = getChat().gameKey;
     const running = currentGame() ?? game;
     // Only the game's name and Steam app go with a question (none while "Which game is this?" is unanswered).
     const liveGame = running && !running.ask ? { name: running.name, appId: running.appId } : null;
@@ -423,7 +425,9 @@ export function QuickAccessPanel() {
         patch.freshAnswer = true;
         const before = [...getChat().history];
         // The objective's steps the question said are done come off; one the screenshot shows finished is offered.
-        const ot = objNow ? before[objNow.index] : undefined;
+        // (Only in the conversation it was asked in: B4.)
+        const sameGame = getChat().gameKey === askedIn;
+        const ot = objNow && sameGame ? before[objNow.index] : undefined;
         if (objNow && ot && ot.role === "assistant") {
           const done = new Set([...(ot.doneSteps ?? []), ...(res.objectiveDone ?? [])]);
           const looks = (res.objectiveLooksDone ?? []).filter((i) => !done.has(i) && !!ot.steps?.[i]);

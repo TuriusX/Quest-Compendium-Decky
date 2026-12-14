@@ -64,6 +64,10 @@ test("following the game: switch to it, stay (with Switch) when switching is off
   assert.equal(followGame("steam:1", "name:x", { auto: false, hasHistory: true }), "offer");
   assert.equal(followGame("steam:1", "name:x", { auto: false, hasHistory: false }), "switch", "nothing asked yet: nothing to keep");
   assert.equal(followGame(undefined, "name:x", { auto: true, hasHistory: true }), "none", "waiting for Which game is this?");
+  // Audit B4 (Dec 14 2026): a question waiting for its answer holds the switch until the answer is in.
+  assert.equal(followGame("steam:1", "name:x", { auto: true, hasHistory: true, busy: true }), "wait");
+  assert.equal(followGame("steam:1", "name:x", { auto: true, hasHistory: true, busy: false }), "switch", "then it switches");
+  assert.equal(followGame("steam:1", "steam:1", { auto: true, hasHistory: true, busy: true }), "none", "the same game: nothing to wait for");
 });
 
 test("each game's conversation comes back when it starts again; at most 8 kept", () => {

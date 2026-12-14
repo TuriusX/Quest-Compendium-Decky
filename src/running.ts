@@ -107,8 +107,13 @@ export function runningFrom(
  *   - "offer": automatic switching off and the current conversation has questions: it stays, with Switch
  *   - "none": already on it, or the game is waiting for "Which game is this?" (key undefined)
  */
-export function followGame(key: string | null | undefined, convKey: string | null, o: { auto: boolean; hasHistory: boolean }): "switch" | "offer" | "none" {
+/**
+ * o.busy: a question is waiting for its answer. The switch waits until it's in (audit B4, Dec 14 2026: switching then
+ * put the answer, and the done steps it reported, into the other game's conversation).
+ */
+export function followGame(key: string | null | undefined, convKey: string | null, o: { auto: boolean; hasHistory: boolean; busy?: boolean }): "switch" | "offer" | "none" | "wait" {
   if (key === undefined || key === convKey) return "none";
+  if (o.busy) return "wait";
   if (!o.auto && o.hasHistory) return "offer";
   return "switch";
 }
