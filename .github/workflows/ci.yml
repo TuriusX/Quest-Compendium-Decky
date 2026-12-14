@@ -1,7 +1,6 @@
 name: CI
 on:
   push:
-    branches: [main]
   pull_request:
 
 jobs:
@@ -18,7 +17,10 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm run build
       - run: python3 -m py_compile main.py
-      - run: python3 tests/test_voice.py
-      - run: python3 tests/test_funnel.py
-      - run: python3 tests/test_chronicle.py
-      - run: python3 tests/test_erase.py
+      # Every test in tests/ (audit T2, Dec 14 2026: CI ran 4 of 15 Python tests and none of the TypeScript ones).
+      # aiohttp as Decky Loader has it, for the backend and TLS tests (the others stand in for it when it's missing).
+      - run: python3 -m pip install --user --break-system-packages aiohttp
+      - run: npm ci --no-audit --no-fund
+        working-directory: tests
+      - run: npm test
+        working-directory: tests
