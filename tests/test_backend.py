@@ -51,12 +51,12 @@ async def run():
     check("guest quota 5/5", q["ok"] and q["quota"]["pro"] == 5 and q["quota"]["isGuest"], q)
 
     # ---- asking as a guest, no screenshot ----
-    r = await p.ask({"question": "Where next?", "mode": "roleplay", "model": "pro", "includeScreenshot": False, "quick": "hint",
+    r = await p.ask({"question": "Where next?", "mode": "roleplay", "model": "pro", "includeScreenshot": False, "quick": "stuck",
                      "game": {"name": "Elden Ring", "appId": 1245620},
                      "history": [{"role": "user", "text": "hi"}, {"role": "assistant", "text": "hello"}]})
     t = r.get("text", "")
     check("guest ask works; fields reach server", r["ok"] and "mode=roleplay" in t and "game=Elden Ring" in t
-          and "running=true" in t and "image=none" in t and "hist=2" in t and "lang=English" in t and "quick=hint" in t, r)
+          and "running=true" in t and "image=none" in t and "hist=2" in t and "lang=English" in t and "quick=stuck" in t, r)
     check("guest quota decremented and returned", r["quota"]["pro"] == 4 and r["quota"]["isGuest"], r)
 
     # ---- screenshot path: slow two-stage write + real ffmpeg -> JPEG ----
@@ -104,7 +104,8 @@ async def run():
     check("empty question rejected", (await p.ask({"question": "   "}))["ok"] is False)
     await p.save_settings({"mode": "nonsense", "model": "flash", "include_screenshot": False})
     st = await p.get_state()
-    check("settings: invalid value ignored, valid saved", st["settings"] == {"mode": "standard", "model": "flash", "include_screenshot": False}, st)
+    # (auto_switch and recap: settings added since, at their defaults.)
+    check("settings: invalid value ignored, valid saved", st["settings"] == {"mode": "standard", "model": "flash", "include_screenshot": False, "auto_switch": True, "recap": True}, st)
     await p.save_settings({"model": "pro", "include_screenshot": True})
 
     # ---- device linking ----
