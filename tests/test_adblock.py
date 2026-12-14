@@ -103,6 +103,9 @@ async def live_test(exe):
     profile = tempfile.mkdtemp()
     proc = subprocess.Popen([exe, "--headless=new", f"--remote-debugging-port={dbg_port}", f"--user-data-dir={profile}",
                              "--no-first-run", "--no-default-browser-check", "--remote-allow-origins=*",
+                             # GitHub's Ubuntu 24.04 runners don't let Chrome start its sandbox (this throwaway test
+                             # browser only, in CI; the Deck's own browser is never started here).
+                             *(["--no-sandbox"] if os.environ.get("CI") else []),
                              f"http://127.0.0.1:{web_port}/index.html"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     typed = []
 
@@ -113,7 +116,7 @@ async def live_test(exe):
     try:
         async with aiohttp.ClientSession() as http:
             page = None
-            for _ in range(60):
+            for _ in range(120 if os.environ.get("CI") else 60):
                 try:
                     async with http.get(f"http://127.0.0.1:{dbg_port}/json") as r:
                         ts = await r.json(content_type=None)
