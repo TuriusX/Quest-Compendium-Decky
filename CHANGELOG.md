@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.31.2
+- Questions you ask out loud now get a video or picture under the answer when one helps, picked for what you actually said.
+
 ## 0.31.1
 - The full answer page says which model answered each question, as the panel does.
 

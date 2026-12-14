@@ -463,12 +463,14 @@ export function QuickAccessPanel() {
         // game, else the conversation's, else the last played).
         const visualGame = liveGame?.name || fallbackGameName(getChat().gameKey);
         // A voice question's text is the stand-in "Voice message": the server takes the topic from the answer.
-        void visual({ game: visualGame, question: q, answer: fresh.text, ...(opts.audio ? { shotOnly: true } : {}) })
+        // (One question tab: a spoken question's written-out words, so the video is picked for what was asked.)
+        const said = opts.audio ? String(res.heard || "").trim() : "";
+        void visual({ game: visualGame, question: said || q, answer: fresh.text, ...(opts.audio && !said ? { shotOnly: true } : {}) })
           .then((r) => { if (r?.visual) setTurnVisual(vid, r.visual, r.ref); })
           .catch(() => {});
         // Drawn answers (owner, Nov 18 2026): the answer drawn on this question's screenshot, or an illustration, when
         // seeing it helps (the server decides; most answers get none).
-        void drawn({ game: visualGame, question: q, answer: fresh.text, ...(opts.audio ? { shotOnly: true } : {}) })
+        void drawn({ game: visualGame, question: said || q, answer: fresh.text, ...(opts.audio && !said ? { shotOnly: true } : {}) })
           .then((r) => { if (r?.drawn) setTurnDrawn(vid, r.drawn); })
           .catch(() => {});
       }
