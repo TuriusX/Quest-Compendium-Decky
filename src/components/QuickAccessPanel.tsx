@@ -546,13 +546,8 @@ export function QuickAccessPanel() {
     <PanelSectionRow>
       <div className="qc-head">
         <GameArt game={game} />
-        <DialogButton className="qc-log-toggle" aria-label={t("tab.log")} aria-expanded={tab === "log"}
-          onOKActionDescription={t("tab.log")} onClick={toggleQuestLog}>
-          <Logo size={33} />
-        </DialogButton>
         <div className="qc-head-text">
           <div className="qc-head-game">{game?.ask ? t("game.whichGame") : game ? game.name : t("card.noGame")}</div>
-          <div className="qc-log-caption">{t("tab.log")}</div>
           <div className="qc-head-sub">
             {subParts.map((part, i) => (
               <span key={i}>
@@ -562,12 +557,19 @@ export function QuickAccessPanel() {
             ))}
           </div>
         </div>
-        {/* The questions left (owner, Nov 24 2026, Deck audit): the one count on the panel, and the way into Premium. Pressed,
-            it shows when more arrive and, off Premium, the Premium QR code (Subscribe was a button beside Help me here). */}
-        <DialogButton className={`qc-chip qc-chip-btn${q?.isPremium ? " qc-chip-gold" : ""}${leftN === 0 ? " qc-chip-out" : ""}`} disabled={!q} onClick={() => setShowSub((v) => !v)} aria-expanded={showSub}>
-          {tab === "talk" && talkState.left !== null ? t("talkt.chip", { n: talkState.left }) : !q ? t("card.checking") : t("status.left", { n: leftN ?? "?" })}
-          <span className="qc-chip-caret" aria-hidden="true">{showSub ? "▾" : "▸"}</span>
-        </DialogButton>
+        <Focusable className="qc-head-actions" flow-children="horizontal">
+          <DialogButton className="qc-log-toggle" aria-label={t("tab.log")} aria-expanded={tab === "log"}
+            onOKActionDescription={t("tab.log")} onClick={toggleQuestLog}>
+            <Logo size={25} />
+            <span>{t("tab.log")}</span>
+          </DialogButton>
+          {/* The questions left (owner, Nov 24 2026, Deck audit): the one count on the panel, and the way into Premium. Pressed,
+              it shows when more arrive and, off Premium, the Premium QR code (Subscribe was a button beside Help me here). */}
+          <DialogButton className={`qc-chip qc-chip-btn${q?.isPremium ? " qc-chip-gold" : ""}${leftN === 0 ? " qc-chip-out" : ""}`} disabled={!q} onClick={() => setShowSub((v) => !v)} aria-expanded={showSub}>
+            {tab === "talk" && talkState.left !== null ? t("talkt.chip", { n: talkState.left }) : !q ? t("card.checking") : t("status.left", { n: leftN ?? "?" })}
+            <span className="qc-chip-caret" aria-hidden="true">{showSub ? "▾" : "▸"}</span>
+          </DialogButton>
+        </Focusable>
       </div>
     </PanelSectionRow>
   );

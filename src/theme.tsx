@@ -390,9 +390,9 @@ const CSS = `
 .qc-video-others-h { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #b9b2d6; flex: none; }
 
 /* ---- Redesign (owner, Nov 16 2026): one header card, three tabs, the working state, one row under the answer ---- */
-.qc-head { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 10px; border-radius: 8px;
+.qc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 11px; width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 10px; border-radius: 8px;
   background: linear-gradient(135deg, rgba(168,127,251,.16), rgba(168,127,251,.04)); border: 1px solid rgba(168,127,251,.32); }
-.qc-head-text { flex: 1 1 auto; min-width: 0; }
+.qc-head-text { flex: 1 1 0; min-width: 0; }
 /* The game's box art (owner, Dec 4 2026: "show the box art like the desktop app does"), and the same art blurred faintly
    behind the card. */
 .qc-head { position: relative; overflow: hidden; }
@@ -401,11 +401,11 @@ const CSS = `
 .qc-head-art { flex: 0 0 auto; width: 36px; height: 54px; object-fit: cover; border-radius: 5px; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 2px 8px rgba(0,0,0,.45); background: rgba(0,0,0,.3); }
 .qc-head-game { font-size: 14px; font-weight: 700; color: #f4f1ff; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qc-head-sub { font-size: 11.5px; color: #b9b2d6; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.qc-head > .qc-chip { flex: 0 0 auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.qc-head-actions > .qc-chip { flex: 0 1 auto; max-width: 52%; white-space: normal !important; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 /* The chip as a button (Nov 24 2026, Deck audit): the one count, and the way into Premium. */
-.qc-head > .qc-chip-btn { width: auto !important; min-width: 0 !important; height: auto !important; padding: 4px 9px !important; border-radius: 999px !important; background: rgba(0,0,0,.3) !important; border: 1px solid rgba(168,127,251,.5) !important; color: #efeaff !important; font-size: 11px !important; line-height: 1.2 !important; display: inline-flex !important; align-items: center; gap: 5px; }
-.qc-head > .qc-chip-btn.qc-chip-gold { border-color: rgba(232,184,74,.6) !important; color: #f3d27a !important; }
-.qc-head > .qc-chip-btn.qc-chip-out { border-color: rgba(251,191,36,.6) !important; color: #fcd34d !important; }
+.qc-head-actions > .qc-chip-btn { width: auto !important; min-width: 0 !important; height: auto !important; padding: 6px 10px !important; border-radius: 999px !important; background: rgba(0,0,0,.3) !important; border: 1px solid rgba(168,127,251,.5) !important; color: #efeaff !important; font-size: 11px !important; line-height: 1.2 !important; display: inline-flex !important; align-items: center; gap: 5px; }
+.qc-head-actions > .qc-chip-btn.qc-chip-gold { border-color: rgba(232,184,74,.6) !important; color: #f3d27a !important; }
+.qc-head-actions > .qc-chip-btn.qc-chip-out { border-color: rgba(251,191,36,.6) !important; color: #fcd34d !important; }
 .qc-chip-caret { font-size: 9px; opacity: .8; }
 /* Sign up / Sign in (guests) and Subscribe (signed in, not Premium) under the game's name (owner, Dec 4 2026: front and center). */
 .qc-cta { width: 100% !important; min-height: 32px !important; padding: 5px 10px !important; border-radius: 10px !important; background: rgba(168,127,251,.08) !important; border: 1.5px solid ${PURPLE} !important; color: #d9c8ff !important; font-weight: 800 !important; font-size: 13px !important; box-shadow: none; }
@@ -551,8 +551,8 @@ const CSS = `
 .qc-head { border-radius: 12px; border: 1px solid #c4a6ff35; background: #211c33; }
 .qc-head-bg { filter: saturate(1.1); opacity: .62; inset: 0; }
 .qc-head::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg,#161327e8,#161327c9 60%,#16132788); pointer-events: none; }
-.qc-head-game { font-size: 17px; font-family: Georgia, "Liberation Serif", serif; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.qc-head-sub { color: #e5d9f4; }
+.qc-head-game { font-size: 17px; font-family: Georgia, "Liberation Serif", serif; white-space: normal; overflow-wrap: anywhere; }
+.qc-head-sub { color: #e5d9f4; margin-top: 3px; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .qc-tabs { padding: 0; gap: 3px; background: #151421; }
 .qc-tabs > .qc-tab { min-height: 34px; height: auto !important; white-space: normal !important; overflow-wrap: anywhere; line-height: 1.25 !important; }
 .qc-tabs > .qc-tab-active { color: #dbc6ff !important; box-shadow: inset 0 -3px #bf99ff; }
@@ -573,16 +573,22 @@ const CSS = `
 .qc-pts > .qc-pt .qc-badge { border-radius: 5px; }
 .qc-pts > .qc-pt-done .qc-badge { color: #231634; background: #c5a5ff; }
 .qc-pts > .qc-pt.gpfocus, .qc-pts > .qc-pt:focus-visible, .qc-tabs > .qc-tab.gpfocus { outline: 2px solid white !important; outline-offset: -1px; }
-.qc-head > .qc-log-toggle {
-  display: grid !important; place-items: center; min-width: 42px !important; width: 42px !important;
-  height: 42px !important; padding: 0 !important; flex: 0 0 42px; background: #171323d9 !important;
-  border: 1px solid #edc68065 !important; border-radius: 12px !important;
+/* Keep controls off the title line, even for long translations and a three-digit balance. */
+.qc-head-actions {
+  flex: 0 0 100%; display: flex; gap: 10px; align-items: center; justify-content: space-between;
+  min-width: 0; box-sizing: border-box; padding-top: 6px; border-top: 1px solid #f0dbff24;
 }
-.qc-log-toggle[aria-expanded="true"] { background: #493741 !important; border-color: #ffe09c !important; }
-.qc-log-toggle.gpfocus, .qc-log-toggle:focus-visible, .qc-log-toggle:hover { outline: 2px solid #ffdea0 !important; }
-.qc-log-caption { display: none; color: #ffe0a0; font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
-.qc-log-toggle:is(.gpfocus,:focus-visible,:hover,[aria-expanded="true"]) ~ .qc-head-text .qc-log-caption { display: block; }
-.qc-log-toggle:is(.gpfocus,:focus-visible,:hover,[aria-expanded="true"]) ~ .qc-head-text .qc-head-sub { display: none; }
+.qc-head-actions > .qc-log-toggle {
+  display: flex !important; align-items: center; justify-content: flex-start !important; gap: 7px;
+  min-width: 0 !important; width: auto !important; height: auto !important; min-height: 34px;
+  padding: 3px 7px 3px 3px !important; border-radius: 8px !important; border: none !important;
+  background: transparent !important; color: #ffdfa1 !important; box-shadow: none !important;
+  font-size: 13px !important; line-height: 1.25 !important; font-weight: 600 !important;
+  white-space: normal !important; overflow-wrap: anywhere; text-align: left !important;
+}
+.qc-head-actions > .qc-log-toggle[aria-expanded="true"] { background: #f3c97724 !important; }
+.qc-log-toggle.gpfocus, .qc-log-toggle:focus-visible, .qc-log-toggle:hover,
+.qc-head-actions > .qc-chip-btn.gpfocus, .qc-head-actions > .qc-chip-btn:focus-visible { outline: 2px solid #ffdea0 !important; }
 @media (prefers-reduced-motion: no-preference) {
   .qc-log-toggle[aria-expanded="true"] img { animation: qc-log-light .45s ease-out; }
   @keyframes qc-log-light { 45% { transform: scale(1.12); filter: brightness(1.5) drop-shadow(0 0 4px #e9b863); } }
