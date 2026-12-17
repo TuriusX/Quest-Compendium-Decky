@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+- Select the gold Q to open your Quest Log from Ask or Guides. Select it again to go back.
+- Edit a suggested first question before sending it, or try an illustrated example for free. The example uses no questions and never captures your screen.
+
 ## 1.0.0
 - Quest Compendium has a new look. Look for the gold Q and its winding road.
 

@@ -16,7 +16,7 @@ This is the Steam Deck companion to [Quest Compendium](https://github.com/Turius
 
 - **Ask.** Press A and speak, or type your question. Add a screenshot for help with what you see.
   The answer adapts to your question and can include steps, pictures, video and sources.
-- **Quest Log.** Press A on a step to check it off. Press A again to undo it.
+- **Quest Log.** Select the gold Q beside the game name to open the log. Select it again to return to Ask or Guides. Press A on a step to check it off. Press A again to undo it.
   Completed steps stay in place while you work through the list.
 - **Worth getting here.** For the area you're in, the gear, spells, quests and people worth your time, best first, with
   an item card for each: a picture, where and how to get it, and its wiki page.
@@ -81,6 +81,7 @@ Alternatively, download `quest-compendium-decky.zip` from the [Releases](../../r
 1. Start a game, open the Quick Access menu, and open Quest Compendium.
 2. In **Ask**, press A and speak, or type a question. Include a screenshot to show where you are.
    Use the D-pad to move through the answer and its sources.
+   On a new conversation, choose a starter question to edit before sending. **See how screenshots work** opens a built-in example without capturing your screen or using a question.
 3. Ask a follow-up about any step. To track progress, check steps in the answer or in the Quest Log.
    Each game keeps its own conversation.
 4. Once an answer knows where you are, **Worth getting here** fills in. The first time anyone asks about an area it

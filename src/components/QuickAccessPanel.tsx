@@ -12,6 +12,8 @@ import { FaChevronDown, FaChevronRight, FaChevronUp, FaCog, FaComments, FaKeyboa
 import { ask, AskRequest, AnswerModel, getQuota, getState, learnGame, PluginState, Turn, visual, drawn, getRecap, saveRecap, chronicle, saveTurn, accountTurns, eraseGame, funnelOpened, funnelStep } from "../api";
 import { deckMid, mergeShared } from "../accountSync";
 import { TalkTab } from "./TalkTab";
+import { FirstAsk } from "./FirstAsk";
+import { Logo } from "./Brand";
 import { openTyping } from "./TypeModal";
 import { askReading, clearTalk, forgetTalk, getTalk, readAnswer, readMore, readRecapAloud, stopVoice, switchTalk, talkDropBefore, talkFromAccount, useTalk } from "../talk";
 import { sharedHistory } from "../talkVoice";
@@ -24,7 +26,7 @@ import { followGame } from "../running";
 import { forgetPlace, lastPlace, rememberPlace } from "../qcGuides";
 import { guideContextFor } from "../guideHere";
 import { MissablesHere } from "./MissablesHere";
-import { setTab, useBrowser } from "../browser";
+import { setTab, toggleQuestLog, useBrowser } from "../browser";
 import { ONE_TAB } from "../oneTab";
 import { aiLanguageName, setLocaleSetting, useT } from "../i18n";
 import { ANSWER_ROUTE, openPage, SETTINGS_ROUTE } from "../routes";
@@ -503,7 +505,7 @@ export function QuickAccessPanel() {
   // (The questions left are in the chip; the countdown shows when they run out.)
   const subParts = (game ? [last?.turn.place || t("card.askScreen"), last?.turn.place ? last?.turn.story : null, collected] : [t("card.askAnything"), collected])
     .filter((s): s is string => !!s);
-  // The quest log (its own tab): the latest answer that has one.
+  // The quest log (opened with the Q): the latest answer that has one.
   const logTurn = (() => {
     for (let i = chat.history.length - 1; i >= 0; i--) {
       const h = chat.history[i];
@@ -535,14 +537,22 @@ export function QuickAccessPanel() {
   // screen" needs an answer about a screenshot and a fresh screenshot of the game now).
   const chips = quickChips({ asked: !!answer, combat: !!last?.turn.combat, canShowWhere: canNextTurn && !!last?.turn.sawShot });
   const tab = browser.tab;
+  const firstAsk = ONE_TAB && chat.history.length === 0 && !chat.busy;
+  const starterGame = game && !game.ask && !game.stream && game.key === chat.gameKey ? game : null;
+  useEffect(() => setMoreOpen(false), [chat.gameKey, firstAsk]);
 
   // ---- Header: the game, where you are, and the questions left (one card, two lines) ----
   const header = (
     <PanelSectionRow>
       <div className="qc-head">
         <GameArt game={game} />
+        <DialogButton className="qc-log-toggle" aria-label={t("tab.log")} aria-expanded={tab === "log"}
+          onOKActionDescription={t("tab.log")} onClick={toggleQuestLog}>
+          <Logo size={33} />
+        </DialogButton>
         <div className="qc-head-text">
           <div className="qc-head-game">{game?.ask ? t("game.whichGame") : game ? game.name : t("card.noGame")}</div>
+          <div className="qc-log-caption">{t("tab.log")}</div>
           <div className="qc-head-sub">
             {subParts.map((part, i) => (
               <span key={i}>
@@ -714,14 +724,17 @@ export function QuickAccessPanel() {
           together buttons. The grey buttons especially seem amateurish"). */}
       <PanelSectionRow>
         <Focusable className="qc-suggest" flow-children="vertical">
-          {chips.shown.slice(0, chips.extra.length > 0 ? 2 : 3).map((id) => (
+          {firstAsk && <FirstAsk key={chat.gameKey} game={starterGame} gameKey={chat.gameKey} ready={!!ps}
+            more={moreOpen ? [...chips.shown.slice(starterGame ? 0 : 2), ...chips.extra] : []}
+            onSend={(text, quick) => void submit(text, { quick })} />}
+          {!firstAsk && chips.shown.slice(0, chips.extra.length > 0 ? 2 : 3).map((id) => (
             <DialogButton key={id} className="qc-sug" disabled={chat.busy || !ps} onClick={() => askQuick(id)}>
               <FaRegCommentDots className="qc-sug-icon" aria-hidden="true" />
               <span className="qc-sug-text">{t(quickLabelKey(id))}</span>
               <FaChevronRight className="qc-sug-go" aria-hidden="true" />
             </DialogButton>
           ))}
-          {moreOpen && chips.extra.length > 0 && [...chips.shown.slice(2), ...chips.extra].map((id) => (
+          {!firstAsk && moreOpen && chips.extra.length > 0 && [...chips.shown.slice(2), ...chips.extra].map((id) => (
             <DialogButton key={id} className="qc-sug" disabled={chat.busy || !ps} onClick={() => { setMoreOpen(false); askQuick(id); }}>
               <FaRegCommentDots className="qc-sug-icon" aria-hidden="true" />
               <span className="qc-sug-text">{t(quickLabelKey(id))}</span>
@@ -862,7 +875,7 @@ export function QuickAccessPanel() {
     </>
   );
 
-  // ---- The quest log tab ----
+  // ---- The quest log ----
   const logTab = (
     <PanelSection>
       {logTurn ? (
@@ -966,7 +979,7 @@ export function QuickAccessPanel() {
           <Focusable className="qc-tabs" flow-children="horizontal">
             {/* Full first, then Quick (owner, Dec 7 2026: Talk is now Quick and Ask is now Full, as the desktop and web app). */}
             {/* (One question tab, Dec 13 2026: Ask, Quest log, Guides.) */}
-            {(ONE_TAB ? [["companion", t("tab.one")], ["log", t("tab.log")], ["browser", t("tab.guides")]] as const : [["companion", t("tab.ask")], ["talk", t("tab.talk")], ["log", t("tab.log")], ["browser", t("tab.guides")]] as const).map(([id, label]) => (
+            {(ONE_TAB ? [["companion", t("tab.one")], ["browser", t("tab.guides")]] as const : [["companion", t("tab.ask")], ["talk", t("tab.talk")], ["browser", t("tab.guides")]] as const).map(([id, label]) => (
               <DialogButton key={id} aria-pressed={tab === id} className={tab === id ? "qc-tab qc-tab-active" : "qc-tab"} onClick={() => setTab(id)}>
                 {label}
               </DialogButton>
@@ -1008,7 +1021,7 @@ export function QuickAccessPanel() {
               </PanelSectionRow>
             )}
             {/* Nothing asked yet: what Full gives (owner, Dec 7 2026). */}
-            {!showAnswerSection && !(recap && recap.key === getChat().gameKey) && (
+            {!firstAsk && !showAnswerSection && !(recap && recap.key === getChat().gameKey) && (
               <PanelSectionRow>
                 <div className="qc-empty qc-mode-empty">
                   <div className="qc-mode-empty-title">{t("ask.emptyTitle")}</div>

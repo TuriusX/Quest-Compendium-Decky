@@ -127,7 +127,11 @@ export function useBrowser(): BrowserState {
   return snap;
 }
 
+let beforeLog: Exclude<Tab, "log"> = "companion";
+export const toggleQuestLog = () => setTab(state.tab === "log" ? beforeLog : "log");
+
 export const setTab = (tab: Tab) => {
+  if (tab === "log" && state.tab !== "log") beforeLog = state.tab;
   // Quick or Full: remembered, so the panel opens there next time (the quest log and Guides aren't).
   if (tab === "talk" || tab === "companion") {
     try {

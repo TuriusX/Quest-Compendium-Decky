@@ -5,7 +5,7 @@ import { AnswerPage } from "./components/AnswerPage";
 import { GuidePage } from "./components/GuidePage";
 import { QcGuidesFullPage } from "./components/QcGuidesPanel";
 import { QC_GUIDES_ROUTE } from "./qcGuides";
-import { BookIcon, Logo } from "./components/Brand";
+import { BookIcon } from "./components/Brand";
 import { QuickAccessPanel } from "./components/QuickAccessPanel";
 import { SettingsPage } from "./components/SettingsPage";
 import { VIDEO_ROUTE, VideoPage } from "./components/VideoPage";
@@ -37,7 +37,7 @@ export default definePlugin(() => {
       // One line, smaller, the logo as tall as the name (owner, Dec 4 2026: the two-line title "kind of dominate[s] the top
       // of the page"; before that, "make the quest compendium icon there bigger so it is in line with the name").
       <div className={staticClasses.Title} style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 17, whiteSpace: "nowrap", minWidth: 0 }}>
-        <Logo size="1.5em" style={{ width: "1.5em", height: "1.5em", flexShrink: 0 }} />
+        {/* The gold Q now sits in the game header, in the panel's controller focus order. */}
         <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>Quest Compendium</span>
       </div>
     ),

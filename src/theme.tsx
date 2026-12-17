@@ -573,6 +573,27 @@ const CSS = `
 .qc-pts > .qc-pt .qc-badge { border-radius: 5px; }
 .qc-pts > .qc-pt-done .qc-badge { color: #231634; background: #c5a5ff; }
 .qc-pts > .qc-pt.gpfocus, .qc-pts > .qc-pt:focus-visible, .qc-tabs > .qc-tab.gpfocus { outline: 2px solid white !important; outline-offset: -1px; }
+.qc-head > .qc-log-toggle {
+  display: grid !important; place-items: center; min-width: 42px !important; width: 42px !important;
+  height: 42px !important; padding: 0 !important; flex: 0 0 42px; background: #171323d9 !important;
+  border: 1px solid #edc68065 !important; border-radius: 12px !important;
+}
+.qc-log-toggle[aria-expanded="true"] { background: #493741 !important; border-color: #ffe09c !important; }
+.qc-log-toggle.gpfocus, .qc-log-toggle:focus-visible, .qc-log-toggle:hover { outline: 2px solid #ffdea0 !important; }
+.qc-log-caption { display: none; color: #ffe0a0; font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
+.qc-log-toggle:is(.gpfocus,:focus-visible,:hover,[aria-expanded="true"]) ~ .qc-head-text .qc-log-caption { display: block; }
+.qc-log-toggle:is(.gpfocus,:focus-visible,:hover,[aria-expanded="true"]) ~ .qc-head-text .qc-head-sub { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .qc-log-toggle[aria-expanded="true"] img { animation: qc-log-light .45s ease-out; }
+  @keyframes qc-log-light { 45% { transform: scale(1.12); filter: brightness(1.5) drop-shadow(0 0 4px #e9b863); } }
+}
+.qc-starter-hint { color: #cdc4df; font-size: 12px; line-height: 1.4; margin-bottom: 2px; }
+.qc-sug.qc-starter, .qc-sug.qc-example-toggle { height: auto !important; white-space: normal !important; overflow-wrap: anywhere; }
+.qc-sug.qc-example-toggle { color: #ffde99 !important; border-color: #d8ad623d !important; }
+.qc-example { color: #eee9f9; background: #201c2c; border-radius: 10px; padding: 10px; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.qc-example div, .qc-example small { color: #f5d59a; font-size: 12px; }
+.qc-example img { display: block; width: 100%; aspect-ratio: 2.2; object-fit: cover; border-radius: 6px; margin: 8px 0 4px; }
+.qc-example strong { display: block; font-size: 14px; margin: 6px 0; }
 
 `;
 

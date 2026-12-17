@@ -7,12 +7,22 @@ import { DialogButton, Focusable, ModalRoot, TextField, showModal } from "@decky
 import { useRef, useState } from "react";
 import { t } from "../i18n";
 
-function TypeModal({ title, label, sendLabel, onSend, closeModal }: { title: string; label: string; sendLabel: string; onSend: (text: string) => void; closeModal?: () => void }) {
-  const text = useRef("");
-  const [has, setHas] = useState(false);
+type TypingOptions = {
+  title: string; label: string; sendLabel: string; onSend: (text: string) => void;
+  initial?: string; checkBeforeSend?: () => string | undefined;
+};
+
+function TypeModal({ title, label, sendLabel, onSend, initial = "", checkBeforeSend, closeModal }: TypingOptions & { closeModal?: () => void }) {
+  const text = useRef(initial);
+  const sent = useRef(false);
+  const [has, setHas] = useState(!!initial.trim());
+  const [error, setError] = useState("");
   const submit = () => {
     const q = text.current.trim();
-    if (!q) return;
+    if (!q || sent.current) return;
+    const issue = checkBeforeSend?.();
+    if (issue) return setError(issue);
+    sent.current = true;
     closeModal?.();
     onSend(q);
   };
@@ -21,7 +31,7 @@ function TypeModal({ title, label, sendLabel, onSend, closeModal }: { title: str
       <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 10 }}>{title}</div>
       <TextField
         label={label}
-        defaultValue=""
+        defaultValue={initial}
         focusOnMount
         bShowClearAction
         onChange={(e) => {
@@ -33,6 +43,7 @@ function TypeModal({ title, label, sendLabel, onSend, closeModal }: { title: str
           if (e.key === "Enter") submit();
         }}
       />
+      {error && <div role="alert">{error}</div>}
       <Focusable style={{ display: "flex", gap: 8, marginTop: 12 }} flow-children="horizontal">
         <DialogButton onClick={() => closeModal?.()}>{t("talkt.cancel")}</DialogButton>
         <DialogButton disabled={!has} onClick={submit}>{sendLabel}</DialogButton>
@@ -42,6 +53,6 @@ function TypeModal({ title, label, sendLabel, onSend, closeModal }: { title: str
 }
 
 /** Opens the typing dialog; onSend gets the text when it's sent (Enter, or the Send button). */
-export function openTyping(o: { title: string; label: string; sendLabel: string; onSend: (text: string) => void }): void {
+export function openTyping(o: TypingOptions): void {
   showModal(<TypeModal {...o} />);
 }
