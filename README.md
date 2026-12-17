@@ -1,8 +1,8 @@
 # Quest Compendium for Steam Deck
 
-Stuck in a game on your Deck? Open the Quick Access menu and ask. **Full** gives you the thorough answer, with a
-screenshot of where you are, pictures and sources. **Quick** answers out loud in a few seconds while the words appear,
-and you never leave the game. For any game, including ones you stream.
+Stuck in a game on your Deck? Open Quest Compendium in the Quick Access menu.
+Ask by voice or text and share a screenshot of where you are. Read the answer or listen while you play.
+You can use it with any game, including games you stream.
 
 This is the Steam Deck companion to [Quest Compendium](https://github.com/TuriusX/Quest-Compendium) for Windows and the
 [web app](https://questcompendium.com). It is a [Decky Loader](https://decky.xyz) plugin. One account works on all three.
@@ -14,10 +14,10 @@ This is the Steam Deck companion to [Quest Compendium](https://github.com/Turius
 
 ## Features
 
-- **Full.** Type or speak a question for the thorough answer with a screenshot, read aloud, with the picture or video
-  that helps and the sources it came from. It's where the panel opens.
-- **Quick.** Press A and say it: a short spoken answer in a few seconds that sees your game. Say "tell me more" or
-  press **Full answer** for the full one. Quick and Full share one conversation per playthrough.
+- **Ask.** Press A and speak, or type your question. Add a screenshot for help with what you see.
+  The answer adapts to your question and can include steps, pictures, video and sources.
+- **Quest Log.** Press A on a step to check it off. Press A again to undo it.
+  Completed steps stay in place while you work through the list.
 - **Worth getting here.** For the area you're in, the gear, spells, quests and people worth your time, best first, with
   an item card for each: a picture, where and how to get it, and its wiki page.
 - **Achievement help.** The Steam achievements you still need, easiest first. Press one for how to get it and where,
@@ -38,9 +38,9 @@ This is the Steam Deck companion to [Quest Compendium](https://github.com/Turius
 
 | | A day |
 |---|---|
-| Guest (no sign-in) | 3 full answers and 6 quick answers |
-| Free (linked account) | 5 full answers and 12 quick answers |
-| Premium, $4.99 a month or $39.99 a year | 25 full answers and 50 quick answers, unused ones carry over |
+| Guest (no sign-in) | 3 questions |
+| Free (linked account) | 5 questions |
+| Premium, $4.99 a month or $39.99 a year | 25 questions, unused questions carry over |
 
 Your Premium plan is shared with the Windows app and the web app.
 
@@ -69,7 +69,7 @@ With DeckyHub installed, search for **Quest Compendium** and install it. DeckyHu
    ```
    https://github.com/TuriusX/Quest-Compendium-Decky/releases/latest/download/quest-compendium-decky.zip
    ```
-4. Confirm. **Quest Compendium** (book icon) appears in the Decky list.
+4. Confirm. **Quest Compendium** (gold Q) appears in the Decky list.
 
 Alternatively, download `quest-compendium-decky.zip` from the [Releases](../../releases) page and use
 **Install Plugin from ZIP**.
@@ -79,10 +79,10 @@ Alternatively, download `quest-compendium-decky.zip` from the [Releases](../../r
 ## Using it
 
 1. Start a game, open the Quick Access menu, and open Quest Compendium.
-2. In **Full**, type or speak a question for the thorough answer. Open it full screen to scroll with the D-pad, with
-   its picture or video and its sources.
-3. In **Quick**, press A and say your question. The answer is spoken and written out in a few seconds; press **Full
-   answer** (or say "tell me more") for the full one.
+2. In **Ask**, press A and speak, or type a question. Include a screenshot to show where you are.
+   Use the D-pad to move through the answer and its sources.
+3. Ask a follow-up about any step. To track progress, check steps in the answer or in the Quest Log.
+   Each game keeps its own conversation.
 4. Once an answer knows where you are, **Worth getting here** fills in. The first time anyone asks about an area it
    says "Finding what's worth getting here…" for a moment.
 
