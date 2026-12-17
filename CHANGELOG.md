@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.31.3
+- A refreshed Quick Access panel keeps completed steps visible so you can review or uncheck them. Answers stay with the right game when you switch, and failed account saves retry automatically.
+
 ## 0.31.2
 - Questions you ask out loud now get a video or picture under the answer when one helps, picked for what you actually said.
 

@@ -507,7 +507,7 @@ export function QuickAccessPanel() {
   const logTurn = (() => {
     for (let i = chat.history.length - 1; i >= 0; i--) {
       const h = chat.history[i];
-      if (h.role === "assistant" && (h.steps?.length || h.title)) return { turn: h, index: i };
+      if (h.role === "assistant" && !h.collapsed && (h.steps?.length || h.title)) return { turn: h, index: i };
     }
     return null;
   })();
@@ -643,6 +643,11 @@ export function QuickAccessPanel() {
               <ButtonItem layout="below" onClick={() => openPage(ANSWER_ROUTE)}>
                 📍 {t(marked.points!.length === 1 ? "shot.marked1" : "shot.markedN", { n: marked.points!.length })}
               </ButtonItem>
+            </PanelSectionRow>
+          )}
+          {!!last.turn.steps?.length && !last.turn.collapsed && (
+            <PanelSectionRow>
+              <QuestLog turn={last.turn} turnIndex={last.index} />
             </PanelSectionRow>
           )}
           {/* Its drawing (drawn answers): first, when there is one. */}
@@ -962,7 +967,7 @@ export function QuickAccessPanel() {
             {/* Full first, then Quick (owner, Dec 7 2026: Talk is now Quick and Ask is now Full, as the desktop and web app). */}
             {/* (One question tab, Dec 13 2026: Ask, Quest log, Guides.) */}
             {(ONE_TAB ? [["companion", t("tab.one")], ["log", t("tab.log")], ["browser", t("tab.guides")]] as const : [["companion", t("tab.ask")], ["talk", t("tab.talk")], ["log", t("tab.log")], ["browser", t("tab.guides")]] as const).map(([id, label]) => (
-              <DialogButton key={id} className={tab === id ? "qc-tab qc-tab-active" : "qc-tab"} onClick={() => setTab(id)}>
+              <DialogButton key={id} aria-pressed={tab === id} className={tab === id ? "qc-tab qc-tab-active" : "qc-tab"} onClick={() => setTab(id)}>
                 {label}
               </DialogButton>
             ))}

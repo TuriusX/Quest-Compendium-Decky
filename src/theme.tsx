@@ -128,8 +128,8 @@ const CSS = `
 .qc-closeup { display: block; flex-shrink: 0; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.16); background-color: #000; background-repeat: no-repeat; }
 .qc-pt-label { font-size: 13px; font-weight: 600; line-height: 1.3; color: #f4f1ff; }
 .qc-pt-sub { font-size: 12px; line-height: 1.35; color: #b9b2d6; margin-top: 1px; }
-.qc-pt-done .qc-pt-label { opacity: 0.55; text-decoration: line-through; }
-.qc-pt-done .qc-pt-sub { opacity: 0.55; }
+.qc-pt-done .qc-pt-label { color: #c4bdd6; text-decoration: line-through; }
+.qc-pt-done .qc-pt-sub { color: #b9b2d6; }
 /* "Missable in <area>" under an answer, and guide-backed markers (amber, like the guide's missables) */
 .qc-miss { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 4px; background: rgba(251, 191, 36, 0.08);
   border: 1px solid rgba(251, 191, 36, 0.35); }
@@ -547,6 +547,33 @@ const CSS = `
 .qc-talk-ai { align-self: flex-start; max-width: 96%; background: rgba(255,255,255,.04); border: 1px solid rgba(168,127,251,.22); padding: 6px 9px; border-radius: 10px 10px 10px 2px; font-size: 12.5px; color: #e6e1f7; white-space: pre-wrap; }
 .qc-talk-who { font-size: 10.5px; color: #6ee7b7; font-weight: 700; margin-bottom: 2px; }
 .qc-talk-writing { border-color: rgba(110,231,183,.45); }
+/* Quick Access. Use the player's existing game art and native Steam focus targets. */
+.qc-head { border-radius: 12px; border: 1px solid #c4a6ff35; background: #211c33; }
+.qc-head-bg { filter: saturate(1.1); opacity: .62; inset: 0; }
+.qc-head::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg,#161327e8,#161327c9 60%,#16132788); pointer-events: none; }
+.qc-head-game { font-size: 17px; font-family: Georgia, "Liberation Serif", serif; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.qc-head-sub { color: #e5d9f4; }
+.qc-tabs { padding: 0; gap: 3px; background: #151421; }
+.qc-tabs > .qc-tab { min-height: 34px; height: auto !important; white-space: normal !important; overflow-wrap: anywhere; line-height: 1.25 !important; }
+.qc-tabs > .qc-tab-active { color: #dbc6ff !important; box-shadow: inset 0 -3px #bf99ff; }
+.qc-speak:not(.qc-talking) { color: #201532 !important; background: #c5a5ff !important; border-radius: 9px !important; box-shadow: none; }
+.qc-speak.qc-speak-hero:not(.qc-talking) { flex-direction: row; padding: 10px !important; }
+.qc-speak-hero:not(.qc-talking) .qc-speak-dot { width: 28px; height: 28px; background: transparent; box-shadow: none; flex-shrink: 0; }
+.qc-speak-hero:not(.qc-talking) .qc-speak-big { font-size: 15px; }
+.qc-asked { font-size: 16px; line-height: 1.35; color: #f8f5ff; font-weight: 650; overflow-wrap: anywhere; }
+.qc-asked b { display: block; font-size: 11px; color: #c4a6ff; }
+.qc-pts { background: #211f30; border: 1px solid #c6b7ef38; padding: 7px; border-radius: 12px; box-sizing: border-box; }
+.qc-pts .qc-log-sec { display: flex; align-items: center; gap: 7px; padding: 5px; }
+.qc-count { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.qc-progress { display: flex; gap: 3px; flex: 0 0 45px; }
+.qc-progress i { height: 4px; border-radius: 2px; background: #514961; flex: 1; }
+.qc-progress i.filled { background: #ccaaff; }
+.qc-pts > .qc-pt { width: 100%; height: auto !important; white-space: normal !important; padding: 9px 6px !important; border-radius: 6px !important; }
+.qc-pt-text { overflow-wrap: anywhere; }
+.qc-pts > .qc-pt .qc-badge { border-radius: 5px; }
+.qc-pts > .qc-pt-done .qc-badge { color: #231634; background: #c5a5ff; }
+.qc-pts > .qc-pt.gpfocus, .qc-pts > .qc-pt:focus-visible, .qc-tabs > .qc-tab.gpfocus { outline: 2px solid white !important; outline-offset: -1px; }
+
 `;
 
 /** Render once per screen (panel or page). Duplicate style tags are harmless. */
