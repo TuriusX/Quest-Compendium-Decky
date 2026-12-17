@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.0
+- Quest Compendium has a new look. Look for the gold Q and its winding road.
+
 ## 0.31.3
 - A refreshed Quick Access panel keeps completed steps visible so you can review or uncheck them. Answers stay with the right game when you switch, and failed account saves retry automatically.
 

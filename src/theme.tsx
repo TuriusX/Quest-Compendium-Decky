@@ -6,11 +6,11 @@ export const GOLD = "#e8b84a";
 
 /** The app's pixel-art book logo, from the website (owner, Nov 16 2026: no images embedded as long base64 text in the
  * plugin, which security scanners read as hidden code). Offline it just doesn't show. */
-export const LOGO = "https://questcompendium.com/icon.png";
+
 
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Silkscreen&display=swap');
-.qc-logo { image-rendering: pixelated; display: block; flex: 0 0 auto; }
+.qc-logo { object-fit: contain; display: block; flex: 0 0 auto; }
 
 .qc-card {
   background: linear-gradient(135deg, rgba(168, 127, 251, 0.22), rgba(168, 127, 251, 0.06));

@@ -5,7 +5,7 @@
   "api_version": 1,
   "publish": {
     "tags": ["ai", "guides", "utility"],
-    "description": "An AI game guide that can see your screen. Get hints, boss tips, or min-max help from the Quick Access menu, with a spoiler-friendly Roleplay mode.",
+    "description": "Ask about your game by voice, text or screenshot in Quick Access. Follow steps in the Quest Log and browse guides on Steam Deck.",
     "image": "https://questcompendium.com/icon.png"
   }
 }

@@ -1879,7 +1879,7 @@ class Plugin:
         if isinstance(done.get("heard"), str):
             out["heard"] = done["heard"][:500]
         if status == 429 or done.get("talkLimit") is True:
-            out.update(ok=False, limit=True, error=reply or "No quick answers left today.")
+            out.update(ok=False, limit=True, error=reply or "No questions left today.")
         elif not out["ok"]:
             out["error"] = str(done.get("error") or f"Server error ({status}).")[:300]
         return out
