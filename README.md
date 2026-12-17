@@ -16,7 +16,7 @@ This is the Steam Deck companion to [Quest Compendium](https://github.com/Turius
 
 - **Ask.** Press A and speak, or type your question. Add a screenshot for help with what you see.
   The answer adapts to your question and can include steps, pictures, video and sources.
-- **Quest Log.** Select the gold Q beside the game name to open the log. Select it again to return to Ask or Guides. Press A on a step to check it off. Press A again to undo it.
+- **Quest Log.** Select the gold Q on the game card to open the log. Select it again to return to Ask or Guides. Press A on a step to check it off. Press A again to undo it.
   Completed steps stay in place while you work through the list.
 - **Worth getting here.** For the area you're in, the gear, spells, quests and people worth your time, best first, with
   an item card for each: a picture, where and how to get it, and its wiki page.

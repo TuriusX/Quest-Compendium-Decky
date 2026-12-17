@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.2
+- Game titles have more room beside the cover. The gold Q now says Quest Log and sits below the title with your remaining question count.
+
 ## 1.0.1
 - Select the gold Q to open your Quest Log from Ask or Guides. Select it again to go back.
 - Edit a suggested first question before sending it, or try an illustrated example for free. The example uses no questions and never captures your screen.
