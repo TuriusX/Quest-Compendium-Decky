@@ -1,99 +1,84 @@
-# Quest Compendium for Steam Deck
-
-Stuck in a game on your Deck? Open Quest Compendium in the Quick Access menu.
-Ask by voice or text and share a screenshot of where you are. Read the answer or listen while you play.
-You can use it with any game, including games you stream.
-
-This is the Steam Deck companion to [Quest Compendium](https://github.com/TuriusX/Quest-Compendium) for Windows and the
-[web app](https://questcompendium.com). It is a [Decky Loader](https://decky.xyz) plugin. One account works on all three.
-
-<p>
-  <img src="docs/panel.jpg" width="360" alt="The Quick Access panel: what's worth getting in the area, with an item's card open">
-  <img src="docs/answer.jpg" width="360" alt="An answer with its sources: the wiki pages it came from">
+<p align="center">
+  <a href="https://questcompendium.com/steam-deck/"><img src="docs/icon.png" width="84" alt="Quest Compendium Steam Deck setup"></a>
 </p>
 
-## Features
+<h1 align="center">Quest Compendium for Steam Deck</h1>
 
-- **Ask.** Press A and speak, or type your question. Add a screenshot for help with what you see.
-  The answer adapts to your question and can include steps, pictures, video and sources.
-- **Quest Log.** Select the gold Q on the game card to open the log. Select it again to return to Ask or Guides. Press A on a step to check it off. Press A again to undo it.
-  Completed steps stay in place while you work through the list.
-- **Worth getting here.** For the area you're in, the gear, spells, quests and people worth your time, best first, with
-  an item card for each: a picture, where and how to get it, and its wiki page.
-- **Achievement help.** The Steam achievements you still need, easiest first. Press one for how to get it and where,
-  then ask about it or watch how it's done. Read from Steam's own files on your Deck, no public profile needed.
-- **Pictures and videos.** Videos start at the right moment and play full screen in the plugin's own player. No game
-  needs to be running.
-- **Guides tab.** A guide browser in the menu: search or type any guide's address, keep up to 3 pages open, save your
-  own guides for each game, with ads blocked. Jump back into the game and pick up where you left off.
-- **Streaming games.** On GeForce NOW, Xbox Cloud Gaming, Moonlight, Chiaki and other streaming apps it works out which
-  game you're actually playing.
-- **Light on your Deck.** With the Quick Access menu closed, the plugin does next to nothing. Settings has a
-  Performance check (measured on the Deck, nothing sent).
-- **Works right away.** Try it as a guest. Link your account by scanning a QR code with your phone to keep your
-  playthrough on all your devices.
-- **Nine languages:** English, Spanish, Portuguese, German, French, Russian, Japanese, Korean and Chinese.
+<p align="center">
+  Ask about your game, share a screenshot and follow your next steps in Quick Access.
+</p>
 
-## Free and Premium
+<p align="center">
+  <strong><a href="https://questcompendium.com/steam-deck/">Setup&nbsp;guide</a></strong> ·
+  <a href="#install">Install&nbsp;with&nbsp;DeckyHub</a> ·
+  <a href="https://github.com/TuriusX/Quest-Compendium-Decky/releases/latest/download/quest-compendium-decky.zip">Download&nbsp;ZIP</a> ·
+  <a href="https://github.com/TuriusX/Quest-Compendium">Windows</a> ·
+  <a href="https://quest-compendium-890629309063.us-east1.run.app/">Open&nbsp;web&nbsp;app</a>
+</p>
 
-| | A day |
-|---|---|
-| Guest (no sign-in) | 3 questions |
-| Free (linked account) | 5 questions |
-| Premium, $4.99 a month or $39.99 a year | 25 questions, unused questions carry over |
+<p align="center">
+  <img src="docs/ask.png" width="320" align="top" alt="Ask on Steam Deck with two editable Elden Ring questions and a free screenshot example">
+  <img src="docs/quest-log.png" width="320" align="top" alt="Quest Log showing one step complete and two remaining for the Whetstone Knife">
+</p>
 
-Your Premium plan is shared with the Windows app and the web app.
-
-## Requirements
-
-- Steam Deck (or another SteamOS device) in Gaming Mode
-- [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader)
-- An internet connection
-- Screenshots use `gamescopectl`. Use **Options, then Test screenshot** to check it works on your device.
+*Finding the Whetstone Knife in [Limgrave](https://questcompendium.com/guides/elden-ring/limgrave/). The gold Q opens your checklist without losing your place in Ask.*
 
 ## Install
 
-This plugin is **not in the Decky Plugin Store**. Install it from [DeckyHub](https://deckyhub.com) (an unofficial
-plugin store that installs straight from this repository's releases), or manually. Decky recommends caution with
-plugins from outside its store; the full source is in this repository.
+You’ll need [Decky Loader](https://decky.xyz/), Gaming Mode and an internet connection. Quest Compendium is available through **DeckyHub**, an independent catalog that installs the plugin from this repository’s [GitHub releases](https://github.com/TuriusX/Quest-Compendium-Decky/releases). It’s separate from the official Decky Plugin Store.
 
-### From DeckyHub
+1. Open [DeckyHub](https://deckyhub.com/) and search for **Quest Compendium**.
+2. Choose the listing by **TuriusX** and select **Install**.
+3. Start a game. Press **…** to open Quick Access, select the Decky plug icon and open **Quest Compendium**.
 
-With DeckyHub installed, search for **Quest Compendium** and install it. DeckyHub keeps it up to date.
+<details>
+<summary><strong>Install or update manually with a URL or ZIP</strong></summary>
 
-### Manually
+1. In Gaming Mode, open Quick Access, then Decky and its settings cog.
+2. Enable **Developer Mode**. Open **Developer** and select **Install Plugin from URL**.
+3. Paste the following address and confirm.
 
-1. In Gaming Mode, open the Quick Access menu, then Decky (plug icon), then the settings cog.
-2. Turn on **Developer Mode**. A **Developer** tab appears.
-3. Open **Developer**, choose **Install Plugin from URL**, and enter:
-   ```
+   ```text
    https://github.com/TuriusX/Quest-Compendium-Decky/releases/latest/download/quest-compendium-decky.zip
    ```
-4. Confirm. **Quest Compendium** (gold Q) appears in the Decky list.
 
-Alternatively, download `quest-compendium-decky.zip` from the [Releases](../../releases) page and use
-**Install Plugin from ZIP**.
+   You can also [download the ZIP](https://github.com/TuriusX/Quest-Compendium-Decky/releases/latest/download/quest-compendium-decky.zip) and choose **Install Plugin from ZIP**.
 
-**Updating:** manually installed plugins don't update automatically. Repeat the install with the same URL to get the newest release.
+Repeat the manual install to update, or manage updates through DeckyHub.
 
-## Using it
+</details>
 
-1. Start a game, open the Quick Access menu, and open Quest Compendium.
-2. In **Ask**, press A and speak, or type a question. Include a screenshot to show where you are.
-   Use the D-pad to move through the answer and its sources.
-   On a new conversation, choose a starter question to edit before sending. **See how screenshots work** opens a built-in example without capturing your screen or using a question.
-3. Ask a follow-up about any step. To track progress, check steps in the answer or in the Quest Log.
-   Each game keeps its own conversation.
-4. Once an answer knows where you are, **Worth getting here** fills in. The first time anyone asks about an area it
-   says "Finding what's worth getting here…" for a moment.
+## Your first question in [1.0](https://github.com/TuriusX/Quest-Compendium-Decky/releases/latest)
+
+- **Ask.** Choose a suggested question and edit it before sending, type your own or select **Speak**. Turn on **Include screenshot** for help with a map, menu or puzzle.
+- **Try the example.** Select **See how screenshots work** in a new conversation. The illustration is built in. It costs no questions and never captures your screen.
+- **Track the answer.** Select the gold **Q** below the game title to open the Quest Log. Press **A** to check or uncheck a step. Select the **Q** again to return to Ask or Guides.
+- **Explore the area.** Once the app knows where you are, **Worth getting here** shows nearby items, spells and quests. Open a card for directions.
+
+## More in Quick Access
+
+Use the D-pad to review an answer and its sources. When a video is available, select **Watch** to play it full screen. **Guides** keeps up to three pages open and lets you save a favorite guide for each game.
+
+Select an unfinished Steam achievement to ask how to unlock it. The plugin reads achievement data locally, so you can keep your Steam profile private. It can also identify games streamed through Moonlight, Chiaki, GeForce NOW and Xbox Cloud Gaming.
+
+The plugin pauses background checks when Quick Access closes. Open **Settings → Performance check** to see how Steam is running on your device. The interface supports English, Spanish, Portuguese, German, French, Russian, Japanese, Korean and Chinese.
 
 ### Linking your account
 
-In **Account**, tap **Link account**. Scan the QR code with your phone, sign in with Google, and confirm the code shown on
-your Deck. The panel then shows your account, and your Premium status if you have it. Without linking you're a guest with
-a small daily allowance.
+You can start as a guest. To sync, open **Account → Link account**, scan the QR code with your phone, sign in with Google and confirm the code shown on your Deck.
 
-## Privacy: what gets sent
+## Free and Premium
+
+| Plan | Questions per day |
+| --- | --- |
+| Guest, no sign-in | 3 |
+| Free account | 5 |
+| Premium · $4.99/month or $39.99/year | 25, with unused questions carrying over up to 100 |
+
+One account works on Windows, Steam Deck and the web. Sign in to sync your playthrough and Quest Log across devices.
+The monthly plan includes a seven-day free trial. [Compare plans](https://questcompendium.com/#pricing)
+
+## Privacy
 
 No screenshot, recording or question leaves your Deck until you ask or talk.
 
@@ -127,11 +112,11 @@ The server's own data handling is described in the [Quest Compendium privacy pol
 - **What it reads on your Deck:** the game layer's screenshot when you ask; for emulators, the running emulator's
   process name and the game file it opened (`/proc`), so it knows which game it is (only the name is sent). It never
   reads Steam login data, SSH keys or other secrets.
-- **Nothing hidden:** no encoded or packed code; the release ZIP is built from this repository by GitHub Actions.
+- **Release builds.** GitHub Actions builds the [release ZIP](https://github.com/TuriusX/Quest-Compendium-Decky/releases/latest) from [the tagged source](https://github.com/TuriusX/Quest-Compendium-Decky/tags).
 
 ## Troubleshooting
 
-- **"Couldn't verify the server's security certificate":** update to 0.1.1 or newer, then check the log (below).
+- **"Couldn't verify the server's security certificate":** update to the [latest release](https://github.com/TuriusX/Quest-Compendium-Decky/releases/latest), then check the log (below).
 - **Test screenshot fails:** include the exact message when opening an issue. It means gamescope's screenshot tool isn't available or didn't respond.
 - **Logs:** look under `~/homebrew/logs`. Tokens and question text are never logged:
   ```
@@ -161,7 +146,7 @@ cd tests && npm install && npm test
 ```
 
 **Releasing:** bump `version` in `package.json` and add a `## <version>` section to `CHANGELOG.md` (the release notes),
-commit, then tag and push, for example `git tag v0.1.3 && git push origin main v0.1.3`. The Release workflow checks the
+commit, then tag and push, for example `git tag vX.Y.Z && git push origin main vX.Y.Z`. The Release workflow checks the
 tag matches `package.json`, typechecks, builds the zip and publishes the release with that changelog section as its
 notes. That's the only step: don't create the release by hand (if one exists, the workflow replaces its zip and notes).
 To check a tag without publishing, run the Release workflow from the Actions tab (a dry run).
@@ -174,8 +159,7 @@ happen on the server.
 
 ## AI disclosure
 
-Most of this plugin's code was written with the help of an AI assistant (Claude, by Anthropic), directed and tested by the
-maintainer on a real Steam Deck. The Quest Compendium server and app were built with Google AI Studio (Gemini). The
+The maintainer develops and tests this plugin on Steam Deck with help from Claude and OpenAI Codex. The Quest Compendium server and app were built with Google AI Studio (Gemini). The
 plugin's function is to answer game questions with a Gemini model.
 
 ## License
