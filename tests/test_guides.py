@@ -72,8 +72,15 @@ async def site_file(req):
 async def server_area(req):
     return web.json_response({"key": req.match_info["key"], "slug": req.match_info["slug"], "name": "From the server"})
 
+async def log_items(req):
+    if req.query.get("log") != "1" or req.query.get("lang") != "es" or req.query.get("place") != "La Arboleda":
+        return web.json_response({"error": "missing log parameters"}, status=400)
+    return web.json_response({"key": "sample", "slug": "grove", "log": 1, "status": "empty",
+                              "worth": {"gear": [{"id": "x1", "card": {"pic": "/api/wiki-pic/sample"}}]}})
+
 async def run():
     app = web.Application()
+    app.router.add_get("/api/worth", log_items)
     app.router.add_get("/guides/index.json", index)
     for pattern in ("/guides/{key}/guide.json", "/{lang}/guides/{key}/guide.json", "/guides/{key}/{slug}/page.json", "/{lang}/guides/{key}/{slug}/page.json"):
         app.router.add_get(pattern, site_file)
@@ -90,6 +97,11 @@ async def run():
     await p._main()
     p.state["settings"]["api_base"] = base
     p.guide_index_url = f"{base}/guides/index.json"
+
+    log = await p.worth_area("sample", "La Arboleda", "es")
+    check("guide-only gear keeps its picture even when the ranked list was empty",
+          log.get("log") == 1 and log["status"] == "empty" and
+          log["worth"]["gear"][0]["card"]["pic"] == base + "/api/wiki-pic/sample", log)
 
     r = await p.guides_list()
     check("guide list comes from the website's index, not the server", r["ok"] and r["source"] == "index" and r["games"][0]["key"] == "elden-ring" and calls["server"] == 0, r)

@@ -326,14 +326,14 @@ export const locate = callable<
 >("locate");
 /** "Worth getting here" on demand (owner, Nov 15 2026): an area's status, with a one-time ticket to fill it. */
 export interface WorthTicket { key: string; slug: string; name: string; status: string; ticket?: string }
-export interface WorthResult extends AreaFactsResult { status?: string; key?: string; slug?: string; name?: string }
-export const worthArea = callable<[game: string, place: string], WorthResult>("worth_area");
-export const worthFill = callable<[ticket: string], WorthResult>("worth_fill");
+export interface WorthResult extends AreaFactsResult { log?: number; status?: string; key?: string; slug?: string; name?: string }
+export const worthArea = callable<[game: string, place: string, lang: string], WorthResult>("worth_area");
+export const worthFill = callable<[ticket: string, place: string], WorthResult>("worth_fill");
 /** An area's facts from the database for the quest log sections (roadmap item 30, step 2). */
 export interface AreaFactsResult {
   ok: boolean;
   worth?: {
-    gear: { id: string; name: string; kind?: string; rarity?: string; why?: string; where?: string; how?: string; missable?: boolean; lockout?: string; lost?: string; confirmed?: boolean; card?: { rid: string; page?: { url: string; title: string; site: string }; pic?: string } }[];
+    gear: { aliases?: string[]; elsewhere?: boolean; id: string; name: string; kind?: string; rarity?: string; why?: string; where?: string; how?: string; missable?: boolean; lockout?: string; lost?: string; confirmed?: boolean; card?: { rid: string; page?: { url: string; title: string; site: string }; pic?: string } }[];
     quests: { id: string; name: string; giver?: string; reward?: string; confirmed?: boolean }[];
     people: { id: string; name: string; why?: string; where?: string; confirmed?: boolean }[];
     todo: { id: string; name: string; why?: string; confirmed?: boolean }[];

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.3
+- Open the gold Q to see nearby items, pictures and directions. Pin, mark found or hide items on your Deck. Ask now has a shortcut to the list.
+
 ## 1.0.2
 - Game titles have more room beside the cover. The gold Q now says Quest Log and sits below the title with your remaining question count.
 

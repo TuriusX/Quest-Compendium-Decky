@@ -48,7 +48,8 @@ import { LinkView } from "./LinkView";
 import { storyPhrase } from "../format";
 import { quickChips, quickLabelKey, type QuickId } from "../quick";
 import { PremiumQR, TrialEndsNote } from "./PremiumQR";
-import { DeckFacts } from "./DeckFacts";
+import { clearLogMarks } from "../logMarks";
+import { DeckFacts, useDeckFacts } from "./DeckFacts";
 import { askVoicePress, askVoiceSend, setAskSender, useAskVoice } from "../askVoice";
 import { GamepadButton } from "@decky/ui";
 import { addEventListener, removeEventListener, useQuickAccessVisible } from "@decky/api";
@@ -239,6 +240,7 @@ export function QuickAccessPanel() {
     stopVoice();
     forgetConversation(key);
     forgetTalk(key);
+    clearLogMarks(key);
     forgetPlace(game.name);
     if (recap?.key === key) setRecap(null);
     const r = await eraseGame({ game: { name: game.name, appId: game.appId }, gameKey: key }).catch(() => null);
@@ -399,7 +401,7 @@ export function QuickAccessPanel() {
         patch.limitReached = true;
         patch.error = res.text ?? t("answer.limit");
       } else if (res.ok && res.text) {
-        offerWorth(res.worth);
+        if (liveGame?.name) offerWorth(liveGame.name, res.worth);
         if (res.place?.name && liveGame?.name) rememberPlace(liveGame.name, res.place.name);
         const askedAt = Date.now();
         const answerTurn: Turn = { role: "assistant", text: res.text, at: askedAt + 1 };
@@ -878,6 +880,8 @@ export function QuickAccessPanel() {
   );
 
   // ---- The quest log ----
+  // One subscription for the entire panel. Changing tabs never spends another ticket.
+  const areaLog = useDeckFacts(game?.name || "", game ? lastPlace(game.name) : null, !!(qamVisible && game && !game.ask));
   const logTab = (
     <PanelSection>
       {logTurn ? (
@@ -889,6 +893,7 @@ export function QuickAccessPanel() {
           <div className="qc-empty">{t("log.empty")}</div>
         </PanelSectionRow>
       )}
+      {game && <DeckFacts key={areaLog.at} scope={game.key} {...areaLog} />}
       <PanelSectionRow>
         <DialogButton className="qc-sug" disabled={chat.busy || !ps} onClick={() => { setTab("companion"); void askQuick("next" as QuickId); }}>
           <FaRegCommentDots className="qc-sug-icon" aria-hidden="true" />
@@ -1036,11 +1041,13 @@ export function QuickAccessPanel() {
 
           {composer}
 
-          {/* Item 30, step 2: the area's database sections, folded by default (Now and the warning come first). */}
-          {game && !game.ask && (
-            <PanelSection>
-              <DeckFacts game={game.name} place={lastPlace(game.name)} />
-            </PanelSection>
+          {!!areaLog.facts?.worth && (
+            <PanelSectionRow>
+              <DialogButton className="qc-sug" onClick={() => setTab("log")}>
+                <span className="qc-sug-text">{t("logfacts.worth")}</span>
+                <FaChevronRight className="qc-sug-go" aria-hidden="true" />
+              </DialogButton>
+            </PanelSectionRow>
           )}
 
           <PanelSection>

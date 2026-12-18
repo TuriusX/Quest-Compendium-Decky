@@ -66,6 +66,17 @@ const CSS = `
 .qc-facts-warn { display: block; font-size: 12px; color: #fcd34d; }
 .qc-facts-item { display: flex; flex-direction: column; gap: 4px; }
 .qc-card { display: flex; flex-direction: column; gap: 4px; margin: 0 0 4px 22px; padding: 8px; border-left: 2px solid rgba(168,127,251,.5); background: rgba(255,255,255,.03); border-radius: 0 6px 6px 0; }
+.qc-good-icon { display:grid; place-items:center; flex:0 0 42px; height:42px; border-radius:7px; background:radial-gradient(ellipse at top,#38314c,#15131f); color:#ffda86; font-size:23px; }
+.qc-good-icon img { width:42px; height:42px; object-fit:contain; }
+.qc-good-summary { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:12px; color:#ddd9eb; margin-top:3px; }
+.qc-good-location { color:#c7bcf0; }
+.qc-facts-item .qc-facts-rar { display:inline-block; white-space:nowrap; filter:brightness(1.25); }
+.qc-facts-item .qc-facts-line { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 5px; }
+.qc-facts-item .qc-facts-miss { margin-left:0; }
+.qc-facts .qc-facts-row { line-height:1.35 !important; height:auto !important; overflow-wrap:anywhere; border-radius:8px !important; padding:8px !important; }
+.qc-facts .qc-card-btns { flex-wrap:wrap; }
+.qc-facts .qc-card-btns > .qc-card-btn { white-space:normal !important; overflow-wrap:anywhere; max-width:100%; min-height:30px; }
+.qc-facts .qc-facts-row.gpfocus, .qc-facts .qc-facts-row:focus-visible { outline:2px solid #d3c3ff !important; background:#43386b !important; }
 .qc-card-pic { display: block; max-width: 100%; max-height: 120px; object-fit: contain; align-self: center; }
 .qc-facts-finding { font-size: 12px; color: #a39cc0; padding: 2px 4px 6px; }
 .qc-facts-finding-head { pointer-events: none; }

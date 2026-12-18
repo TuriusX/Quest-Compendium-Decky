@@ -1,16 +1,18 @@
+import { PickSymbol } from './PickSymbol';
 import { DialogButton, Focusable, PanelSectionRow } from "@decky/ui";
 import { useEffect, useState } from "react";
-import { worthArea, worthFill, AreaFactsResult, WorthTicket } from "../api";
+import { worthArea, worthFill, WorthResult, WorthTicket } from "../api";
 import { onWorth, takeWorth } from "../worthBus";
 import { getLocale, useT } from "../i18n";
 import { openReader as openInSteamBrowser } from "./ReaderPage";
-import { onDoneChange, readDone, setEntryDone } from "../qcGuides";
+import { itemMark, partitionPicks, pickText, useLogMarks } from "../logMarks";
+import { onDoneChange, readDone } from "../qcGuides";
 
 /**
  * The quest log's database sections on the Deck (owner, Nov 15 2026; roadmap item 30, step 2): "Worth getting here"
  * (the area's best gear and spells, best first, missables badged, then its quests and people) and "Achievements here"
  * (the area's achievements, those a coming point of no return ends first), for the place Help me here or an answer
- * last set. Folded by default on the Deck (Now and the warning come first); each section remembers being opened.
+ * last set. Items open by default after Now and the warning; each section remembers being opened.
  * Ticks are the Deck guide's own. Facts not yet confirmed say so.
  */
 const RARITY: [RegExp, string][] = [[/legendary|artifact|mythic|unique|exotic/i, '#f59e0b'], [/very\s*rare|epic/i, '#a855f7'], [/\brare\b/i, '#3b82f6'], [/uncommon/i, '#22c55e'], [/\bcommon\b/i, '#9ca3af']];
@@ -21,55 +23,52 @@ const OPEN_KEY = "qc-deck-facts-open";
 const readOpen = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(OPEN_KEY) || "{}") || {}; } catch { return {}; } };
 const SHOW = 10;
 
-export function DeckFacts({ game, place }: { game: string; place: string | null }) {
+export function useDeckFacts(game: string, place: string | null, active: boolean) {
+  const lang = getLocale();
+  const at = JSON.stringify([game, place, lang, active]);
+  const [state, setState] = useState<{ at: string; facts: WorthResult | null; finding: boolean }>({ at, facts: null, finding: false });
+  useEffect(() => {
+    setState({ at, facts: null, finding: false });
+    if (!active || !game || !place) return;
+    const english = !lang || lang === "en";
+    let alive = true, request = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function run(w: WorthTicket | null, tries = 0): Promise<void> {
+      if (!alive || !place) return;
+      clearTimeout(timer);
+      const id = ++request;
+      const fill = english && w?.status === "missing" && w.ticket;
+      if (fill) setState(prev => ({ ...prev, finding: true }));
+      const r = await (fill ? worthFill(fill, place) : worthArea(game, place, lang || "en")).catch(() => null);
+      if (!alive || id !== request) return;
+      const valid = r?.ok && r.key && r.slug && (english || r.log === 1);
+      const facts = valid && (r.worth || r.achievements?.length) ? r : null;
+      const finding = r?.status === "running" && tries < 30;
+      setState(prev => ({ at, facts: facts || (!r && prev.at === at ? prev.facts : null), finding }));
+      if (finding) timer = setTimeout(() => void run(null, tries + 1), 4000);
+    }
+    void run(english ? takeWorth(game, place) : null);
+    const off = onWorth(() => {
+      const w = english && takeWorth(game, place);
+      if (w) void run(w);
+    });
+    return () => { alive = false; clearTimeout(timer); off(); };
+  }, [at, game, place, active, lang]);
+  return state.at === at ? state : { at, facts: null, finding: false };
+}
+
+export function DeckFacts({ scope, facts, finding }: ReturnType<typeof useDeckFacts> & { scope: string }) {
   const t = useT();
-  const [facts, setFacts] = useState<AreaFactsResult | null>(null);
-  const [key, setKey] = useState("");
-  const [slug, setSlug] = useState("");
+  const key = facts?.key || "", slug = facts?.slug || "";
+  const words = pickText(getLocale());
+  const { marks, mark } = useLogMarks(scope, key, slug);
+  const [broken, setBroken] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<Record<string, boolean>>(readOpen);
   const [all, setAll] = useState<Record<string, boolean>>({});
   const [, setTick] = useState(0);
   // The item card (item 30, step 2): pressing an item opens it inline, pressing again closes it.
   const [openItem, setOpenItem] = useState<string | null>(null);
 
-  // Being found right now (the server runs the area's pass): one quiet line until the list is in.
-  const [finding, setFinding] = useState(false);
-
-  // Any game, guide or not (owner, Nov 15 2026; server: worthOnDemand.ts): the area's list from the fact database; an
-  // area with no list yet is filled with the ticket Help me here or an answer handed over (worthBus). English first.
-  useEffect(() => {
-    setFacts(null);
-    setFinding(false);
-    const lang = getLocale();
-    if (!game || !place || (lang && !lang.startsWith("en"))) return;
-    let alive = true;
-    const show = (r: any) => {
-      if (!alive) return;
-      setFinding(false);
-      // An area with no list of its own yet still shows its achievements (looked up for any game, Dec 2 2026).
-      const achOnly = r?.status !== "ready" && r?.status !== "running" && Array.isArray(r?.achievements) && r.achievements.length > 0;
-      if (!r?.ok || (r.status !== "ready" && !achOnly) || !r.key) return;
-      setKey(r.key);
-      setSlug(r.slug);
-      setFacts(achOnly ? { ...r, worth: undefined } : r);
-    };
-    const run = async (w: WorthTicket | null, tries = 0): Promise<void> => {
-      if (!alive) return;
-      if (w?.ticket && w.status === "missing") {
-        setFinding(true);
-        return show(await worthFill(w.ticket).catch(() => null));
-      }
-      const r = await worthArea(game, place).catch(() => null);
-      if (!alive) return;
-      if (r?.status === "missing") { const t2 = takeWorth(place); if (t2) return run(t2); }
-      // Someone else is filling it: check again in a moment.
-      if (r?.status === "running" && tries < 30) { setFinding(true); setTimeout(() => void run(null, tries + 1), 4000); return; }
-      show(r);
-    };
-    void run(takeWorth(place));
-    const off = onWorth(() => { const w = takeWorth(place); if (w) void run(w); });
-    return () => { alive = false; off(); };
-  }, [game, place]);
   useEffect(() => onDoneChange(() => setTick((n) => n + 1)), []);
 
   const w = facts?.worth;
@@ -87,11 +86,17 @@ export function DeckFacts({ game, place }: { game: string; place: string | null 
       </PanelSectionRow>
     );
   }
-  if (!facts || (!allGear.length && !w?.quests?.length && !w?.people?.length && !achs.length)) return null;
-  const isOpen = (id: string) => open[id] === true;
+  if (!facts || (!allGear.length && !w?.quests?.length && !w?.people?.length && !w?.todo?.length && !achs.length)) return null;
+  const isOpen = (id: string) => open[id] ?? (id === "worth");
   const toggle = (id: string) => setOpen((o) => { const n = { ...o, [id]: !isOpen(id) }; try { localStorage.setItem(OPEN_KEY, JSON.stringify(n)); } catch { /* this session only */ } return n; });
   const done = key && slug ? readDone(key, slug) : new Set<string>();
-  const gear = allGear.filter((g) => !done.has(g.id));
+  const { featured, more: extra, elsewhere, found, hidden } = partitionPicks(allGear, done, marks);
+  const count = featured.length + extra.length;
+  const extras = [
+    ...(w?.quests || []).map(x => ({ name: x.name, detail: [x.giver, x.reward].filter(Boolean).join(" · ") })),
+    ...(w?.people || []).map(x => ({ name: x.name, detail: [x.where, x.why].filter(Boolean).join(" · ") })),
+    ...(w?.todo || []).map(x => ({ name: x.name, detail: x.why })),
+  ];
   const head = (id: string, title: string, count: number) => (
     <DialogButton className="qc-facts-head" onClick={() => toggle(id)}>
       <span>{isOpen(id) ? "▾" : "▸"} {title}</span><span className="qc-facts-n">{count}</span>
@@ -102,54 +107,85 @@ export function DeckFacts({ game, place }: { game: string; place: string | null 
       {all[id] ? t("logfacts.showLess") : t("logfacts.showAll", { n })}
     </DialogButton>
   ) : null);
+  const flip = (id: string) => setAll(a => ({ ...a, [id]: !a[id] }));
+  type Gear = typeof allGear[number];
+  const row = (g: Gear) => {
+    const pinned = itemMark(g, marks) === "pin";
+    const open = openItem === g.id;
+    return (
+      <div key={g.id} className="qc-facts-item">
+      <DialogButton className="qc-facts-row" onClick={() => setOpenItem(open ? null : g.id)}>
+        <span className="qc-good-icon">
+          {g.card?.pic && !broken.has(g.id)
+            ? <img src={g.card.pic} alt="" onError={() => setBroken(prev => new Set(prev).add(g.id))} />
+            : <PickSymbol name={g.name} />}
+        </span>
+        <span className="qc-facts-txt">
+          <span className="qc-facts-line">
+            <b>{pinned && "★ "}{g.name}</b>
+            {g.rarity && <span className="qc-facts-rar" style={{ color: rarityColor(g.rarity) }}> {g.rarity}</span>}
+            {(g.missable || g.lost) && <span className="qc-facts-miss">{t("logfacts.missable")}</span>}
+          </span>
+          {!open && g.why && <span className="qc-good-summary">{g.why}</span>}
+          {!open && (g.where || !g.why && g.how) && <span className="qc-good-summary qc-good-location">{g.where || g.how}</span>}
+          {(g.lost || g.lockout) && <span className="qc-facts-warn">{g.lost ? t("logfacts.goneAt", { when: g.lost }) : g.lockout}</span>}
+        </span>
+      </DialogButton>
+      {open && (
+        <div className="qc-card">
+          {g.card?.pic && !broken.has(g.id) && <img className="qc-card-pic" src={g.card.pic} alt={g.name} />}
+          {g.why && <span className="qc-facts-sub">{g.why}</span>}
+          {g.where && <span className="qc-facts-sub"><b>{t("card.where")}</b> {g.where}</span>}
+          {g.how && <span className="qc-facts-sub"><b>{t("card.how")}</b> {g.how}</span>}
+          {g.confirmed === false && <span className="qc-card-note">{t("card.unchecked")}</span>}
+          <Focusable className="qc-card-btns" flow-children="horizontal">
+            <DialogButton className="qc-card-btn" onClick={() => { mark(g.id, pinned ? undefined : "pin", g.aliases); setOpenItem(null); }}>{pinned ? words.unpin : words.pin}</DialogButton>
+            <DialogButton className="qc-card-btn" onClick={() => { mark(g.id, "found", g.aliases); setOpenItem(null); }}>{words.collect}</DialogButton>
+            <DialogButton className="qc-card-btn" onClick={() => { mark(g.id, "hide", g.aliases); setOpenItem(null); }}>{words.hide}</DialogButton>
+            {g.card?.page && (
+              <DialogButton className="qc-card-btn" onClick={() => openInSteamBrowser(g.card!.page!.url)}>📖 {t("card.wiki", { site: g.card.page.site })}</DialogButton>
+            )}
+          </Focusable>
+        </div>
+      )}
+      </div>
+    );
+  };
+  const shelf = (id: "found" | "hidden" | "elsewhere", items: Gear[]) => items.length > 0 && (
+    <>
+      <DialogButton className="qc-facts-more" onClick={() => flip(id)}>
+        {all[id] ? "▾" : "▸"} {words[id]} · {items.length}
+      </DialogButton>
+      {all[id] && items.map(g => id === "elsewhere" ? row(g) :
+        <DialogButton key={g.id} className="qc-facts-row" onClick={() => mark(g.id, undefined, g.aliases)}>{words.restore} · {g.name}</DialogButton>)}
+    </>
+  );
   const ach = [...achs].sort((x, y) => Number(!!y.lost) - Number(!!x.lost) || Number(!!y.missable) - Number(!!x.missable));
 
   return (
     <>
-      {(gear.length > 0 || (w?.quests?.length || 0) + (w?.people?.length || 0) > 0) && (
+      {(count + elsewhere.length + found.length + hidden.length + extras.length > 0) && (
         <PanelSectionRow>
           <Focusable className="qc-facts" flow-children="vertical">
-            {head("worth", t("logfacts.worth"), gear.length)}
+            {head("worth", t("logfacts.worth"), count)}
             {isOpen("worth") && (
               <>
-                {(all.worth ? gear : gear.slice(0, SHOW)).map((g) => {
-                  const open = openItem === g.id;
-                  return (
-                    <div key={g.id} className="qc-facts-item">
-                    <DialogButton className="qc-facts-row" onClick={() => setOpenItem(open ? null : g.id)}>
-                      <span className="qc-facts-dot" style={{ background: g.rarity ? rarityColor(g.rarity) : undefined }} />
-                      <span className="qc-facts-txt">
-                        <span className="qc-facts-line">
-                          <b>{g.name}</b>
-                          {g.rarity && <span className="qc-facts-rar" style={{ color: rarityColor(g.rarity) }}> {g.rarity}</span>}
-                          {(g.missable || g.lost) && <span className="qc-facts-miss">{t("logfacts.missable")}</span>}
-                        </span>
-                        {(g.lost || g.lockout) && <span className="qc-facts-warn">{g.lost ? t("logfacts.goneAt", { when: g.lost }) : g.lockout}</span>}
-                      </span>
-                    </DialogButton>
-                    {open && (
-                      <div className="qc-card">
-                        {g.card?.pic && <img className="qc-card-pic" src={g.card.pic} alt={g.name} />}
-                        {g.why && <span className="qc-facts-sub">{g.why}</span>}
-                        {g.where && <span className="qc-facts-sub"><b>{t("card.where")}</b> {g.where}</span>}
-                        {g.how && <span className="qc-facts-sub"><b>{t("card.how")}</b> {g.how}</span>}
-                        {g.confirmed === false && <span className="qc-card-note">{t("card.unchecked")}</span>}
-                        <Focusable className="qc-card-btns" flow-children="horizontal">
-                          <DialogButton className="qc-card-btn" onClick={() => { setEntryDone(key, slug, g.id, true); setOpenItem(null); }}>✕ {t("card.remove")}</DialogButton>
-                          {g.card?.page && (
-                            <DialogButton className="qc-card-btn" onClick={() => openInSteamBrowser(g.card!.page!.url)}>📖 {t("card.wiki", { site: g.card.page.site })}</DialogButton>
-                          )}
-                        </Focusable>
-                      </div>
-                    )}
-                    </div>
-                  );
-                })}
-                {more("worth", gear.length)}
-                {(w?.quests?.length || 0) + (w?.people?.length || 0) > 0 && (
-                  <div className="qc-note qc-muted">
-                    {[w?.quests?.length ? t("logfacts.quests", { n: w.quests.length }) : "", w?.people?.length ? t("logfacts.people", { n: w.people.length }) : ""].filter(Boolean).join(" · ")}
-                  </div>
+                {featured.map(row)}
+                {all.worth && extra.map(row)}
+                {extra.length > 0 && <DialogButton className="qc-facts-more" onClick={() => flip("worth")}>
+                  {all.worth ? t("logfacts.showLess") : t("logfacts.showAll", { n: count })}
+                </DialogButton>}
+                {shelf("elsewhere", elsewhere)}
+                {shelf("found", found)}
+                {shelf("hidden", hidden)}
+                {extras.length > 0 && (
+                  <DialogButton className="qc-facts-row" onClick={() => flip("extras")}>
+                    <span className="qc-facts-txt">
+                      {extras.map((x, index) => <span key={index}><b>{x.name}</b>
+                        {all.extras && x.detail && <span className="qc-facts-sub">{x.detail}</span>}
+                      </span>)}
+                    </span>
+                  </DialogButton>
                 )}
               </>
             )}

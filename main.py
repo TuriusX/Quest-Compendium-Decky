@@ -2084,11 +2084,11 @@ class Plugin:
                 if isinstance(card, dict) and isinstance(card.get("pic"), str) and card["pic"].startswith("/"):
                     card["pic"] = base + card["pic"]
         return {"ok": True, "status": str(data.get("status") or ""), "key": str(data.get("key") or ""), "slug": str(data.get("slug") or ""),
-                "name": str(data.get("name") or ""), "worth": worth, "achievements": data.get("achievements")}
+                "log": data.get("log"), "name": str(data.get("name") or ""), "worth": worth, "achievements": data.get("achievements")}
 
-    async def worth_area(self, game: str, place: str) -> Dict[str, Any]:
+    async def worth_area(self, game: str, place: str, lang: str = "en") -> Dict[str, Any]:
         """"Worth getting here" for a place, any game, guide or not (the server's GET /api/worth)."""
-        q = urlencode({"game": str(game or "")[:120], "place": str(place or "")[:120]})
+        q = urlencode({"game": str(game or "")[:120], "place": str(place or "")[:120], "log": "1", "lang": str(lang or "en")[:8]})
         status, data = await self._guide_http(f"/api/worth?{q}")
         if status != 200:
             return {"ok": False}
@@ -2141,14 +2141,14 @@ class Plugin:
         status, data = await self._http("POST", "/api/achievement-help/video", body={"appId": app, "game": str(game or "")[:120], "name": str(name)[:200]}, token=token, timeout_s=60)
         return {"ok": True, "video": data.get("video"), "status": str(data.get("status") or "none")} if status == 200 else {"ok": False}
 
-    async def worth_fill(self, ticket: str) -> Dict[str, Any]:
+    async def worth_fill(self, ticket: str, place: str = "") -> Dict[str, Any]:
         """Fill an area's list with the ticket Help me here or an answer gave (the server runs it while we wait)."""
         if not re.fullmatch(r"[0-9a-f]{8,40}", str(ticket or "")):
             return {"ok": False}
         token, _is_guest, _notice = await self._bearer()
         if token is None:
             return {"ok": False}
-        status, data = await self._http("POST", "/api/worth/fill", body={"ticket": ticket}, token=token, timeout_s=150)
+        status, data = await self._http("POST", "/api/worth/fill", body={"ticket": ticket, "log": 1, "place": str(place or "")[:120]}, token=token, timeout_s=150)
         if status != 200:
             return {"ok": False}
         return self._worth_result(data)
