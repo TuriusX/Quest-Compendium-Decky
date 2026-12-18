@@ -385,14 +385,14 @@ const setAsk = (patch: Partial<typeof ask>) => {
   quietFor(state.phase);
   listeners.forEach((l) => l());
 };
-export const askReading = (): AskReading => ({ id: ask.id, reading: ask.reading, more: ask.more });
+export const askReading = (): AskReading => ({ id: ask.id, reading: ask.reading, more: ask.more && ask.at > 0 });
 
 /** A new Ask answer: read its first part (unless Read aloud is off). force: the Read aloud button, read anyway. */
-export function readAnswer(id: string, text: string, game: string, force = false): void {
+export function readAnswer(id: string, text: string, game: string, force = false, immersive = false): void {
   if (!force && (state.phase === "listening" || state.phase === "thinking")) return;
   stopVoice();
   setAsk({ id, parts: spokenParts(text), at: 0, game, reading: false });
-  if (force || talkPrefs().read) readMore();
+  if (force || talkPrefs().read) readMore(immersive);
 }
 
 /**
@@ -416,15 +416,16 @@ export function readRecapAloud(game: string, recap: string, force = false, onEnd
 }
 
 /** The next part of the answer (Keep reading), even with Read aloud off. */
-export function readMore(): void {
+export function readMore(immersive = false): void {
   if (ask.at >= ask.parts.length) return;
   stopVoice();
   const part = ask.parts[ask.at];
-  const sp = new Speaker(ask.game, talkPrefs().immersive, () => {
-    if (speaker === sp) speaker = null;
-    setAsk({ reading: false });
+  const sp = new Speaker(ask.game, immersive, () => {
+    if (speaker !== sp) return;
+    speaker = null;
+    setAsk({ at: ask.at + 1, reading: false });
   });
   speaker = sp;
-  setAsk({ at: ask.at + 1, reading: true });
+  setAsk({ reading: true });
   sp.feed(part, true);
 }

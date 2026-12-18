@@ -17,7 +17,9 @@ export function QuestLog({
   turnIndex,
   onNextTurn,
   nextTurnDisabled,
+  compact = false,
 }: {
+  compact?: boolean;
   turn: Turn;
   turnIndex: number;
   onNextTurn?: () => void;
@@ -27,9 +29,13 @@ export function QuestLog({
   // The A button hint shows the first 3 times the log has steps, then never (owner, Nov 24 2026, Deck audit).
   const [showHint] = useState(() => { try { return Number(localStorage.getItem("qc-check-hint-seen") || 0) < 3; } catch { return true; } });
   useEffect(() => { if (!showHint) return; try { localStorage.setItem("qc-check-hint-seen", String(Number(localStorage.getItem("qc-check-hint-seen") || 0) + 1)); } catch { /* fine */ } }, [showHint]);
+  const [expanded, setExpanded] = useState(false);
   const steps = turn.steps ?? [];
   if (!steps.length && !turn.title) return null;
   const done = new Set(turn.doneSteps ?? []);
+  const current = steps.findIndex((s, i) => !done.has(i) && s.kind !== "warning");
+  const visible = (i: number) => i === current || (!done.has(i) && steps[i].kind === "warning");
+  const fold = compact && !turn.combat && steps.some((_, i) => !visible(i));
   const count = steps.reduce((n, _, i) => n + Number(done.has(i)), 0);
 
   return (
@@ -47,6 +53,7 @@ export function QuestLog({
         </div>
       )}
       {steps.map((s, i) => {
+        if (fold && !expanded && !visible(i)) return null;
         const checked = done.has(i);
         // The short objective and its where / how line when the answer has them, else the longer step and its sentence.
         const main = s.label || s.text;
@@ -57,7 +64,7 @@ export function QuestLog({
             key={i}
             aria-pressed={checked}
             className={`qc-pt${checked ? " qc-pt-done" : ""}${s.kind === "warning" ? " qc-step-warn" : ""}`}
-            onClick={() => toggleStep(turnIndex, i)}
+            onClick={() => { if (compact) setExpanded(true); toggleStep(turnIndex, i); }}
           >
             <span className={s.kind === "warning" ? "qc-badge qc-badge-warn" : "qc-badge"}>
               {checked ? "✓" : s.kind === "warning" ? "!" : i + 1}
@@ -69,6 +76,11 @@ export function QuestLog({
           </DialogButton>
         );
       })}
+      {fold && (
+        <DialogButton className="qc-fold" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? "▴ " + t("logfacts.showLess") : "▾ " + t("logfacts.showAll", { n: steps.length })}
+        </DialogButton>
+      )}
       {/* Looks done (Nov 20 2026): a later screenshot showed this step finished. Offered, never removed by itself. */}
       {turn.looksDone !== undefined && steps[turn.looksDone] && !done.has(turn.looksDone) && (
         <div className="qc-looks">

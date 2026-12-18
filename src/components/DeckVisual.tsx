@@ -20,7 +20,7 @@ const mmss = (s: number) => {
 // Videos play in the plugin's own player (VideoPage.tsx), with the answer's other videos.
 const KINDS = ["guide", "walkthrough", "quick", "cheese", "run"];
 
-export function DeckVisual({ visual, visualRef, onWrong }: { visual: Visual; visualRef?: string; onWrong: () => void }) {
+export function DeckVisual({ visual, visualRef, onWrong, compact = false }: { compact?: boolean; visual: Visual; visualRef?: string; onWrong: () => void }) {
   const t = useT();
   const [wrong, setWrong] = useState(false);
   const small = { minWidth: 0, width: "auto", padding: "4px 12px", fontSize: 12 } as const;
@@ -56,6 +56,14 @@ export function DeckVisual({ visual, visualRef, onWrong }: { visual: Visual; vis
     );
   }
 
+  if (compact && visual.kind === "picture") {
+    return (
+      <DialogButton className="qc-preview" onClick={() => openPicture(visual.url, visual.alt, visual.credit)}>
+        <img src={visual.url} alt="" />
+        <span><b>{visual.map ? t("visual.map") : t("visual.picture")} {visual.credit || visual.page?.site}</b>{visual.alt}</span>
+      </DialogButton>
+    );
+  }
   if (visual.kind === "picture") {
     return (
       <Focusable className="qc-vis" flow-children="vertical">
@@ -79,6 +87,12 @@ export function DeckVisual({ visual, visualRef, onWrong }: { visual: Visual; vis
 
   const others = (visual.alts || []).slice(0, 3);
   const open = (v: VideoChoice) => { void visualEvent({ type: "played", ref: visualRef }).catch(() => {}); openVideo(v, [visual, ...(visual.alts || [])]); };
+  if (compact) return (
+    <DialogButton className="qc-preview" onClick={() => open(visual)}>
+      <img src={`https://i.ytimg.com/vi/${visual.videoId}/hqdefault.jpg`} alt="" />
+      <span><b>▶ {visual.start > 0 ? t("visual.startsAt", { time: mmss(visual.start) }) : mmss(visual.seconds)}</b>{visual.title}</span>
+    </DialogButton>
+  );
   return (
     <Focusable className="qc-vis" flow-children="vertical">
       <div className="qc-vis-thumb">

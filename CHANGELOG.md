@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.4
+- Choose Immersive in Ask, see one objective at a time and expand the rest. Nearby equipment shows effects and build advice when available. Answers are easier to read and navigate with a controller.
+
 ## 1.0.3
 - Open the gold Q to see nearby items, pictures and directions. Pin, mark found or hide items on your Deck. Ask now has a shortcut to the list.
 

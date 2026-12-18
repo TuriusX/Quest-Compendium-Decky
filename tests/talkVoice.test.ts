@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { mergeTalkMsgs, nextSentences, sharedHistory, speakable, spokenParts } from "../src/talkVoice";
 
+import { parseAnswer, readerPages } from "../src/format";
+
 let passed = 0;
 function test(name: string, fn: () => void) {
   try { fn(); passed++; console.log("PASS  " + name); }
@@ -59,6 +61,19 @@ test("Ask and Talk are one conversation, in the order things were said (Dec 6 20
   assert.deepEqual(sharedHistory(ask, talk.slice(0, 2)).map((m) => m.text), ["old one", "old answer", "Hi", "Hey!", "How do I beat the squadron?", "Three waves; use Thunder."]);
   assert.deepEqual(sharedHistory(ask, talk, 4).map((m) => m.text), ["How do I beat the squadron?", "Three waves; use Thunder.", "How many waves?", "Three."]);
   assert.deepEqual(sharedHistory([{ role: "system", text: "x", at: 1 }, { role: "user", text: " ", at: 2 }], []), []);
+});
+
+test("Read natural landmarks, retain destination coordinates and stats", () => {
+  assert.deepEqual(spokenParts("1. **Arron** (X: 205, Y: 545)\n• Buy the ring for 1.5 kg of loot."), ["Arron. Buy the ring for 1.5 kg of loot."]);
+  assert.deepEqual(spokenParts("Go to (X: -12, Y: 35)."), ["Go to (X: -12, Y: 35)."]);
+});
+
+test("Controller pages preserve decimals, list order and long CJK directions", () => {
+  const blocks = parseAnswer("## The Hollow\n1. Walk 1.5 metres.\n2. Find Arron.\n\n" + "北へ進む".repeat(240));
+  const pages = readerPages(blocks);
+  assert(pages.length > 2);
+  assert.equal(pages.flat().map(b => b.text).join(""), blocks.map(b => b.text).join(""));
+  assert(pages.every(page => page.length <= 4 && page.every(b => b.text.length <= 235)));
 });
 
 console.log(`\n${passed} tests passed`);

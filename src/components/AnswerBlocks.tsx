@@ -1,6 +1,6 @@
-import { Focusable } from "@decky/ui";
-import { Fragment, type ReactElement } from "react";
-import { Block, chunkText, inlineSegments, parseAnswer } from "../format";
+import { DialogButton, Focusable } from "@decky/ui";
+import { useMemo, useState, Fragment, type ReactElement } from "react";
+import { readerPages, Block, chunkText, inlineSegments, parseAnswer } from "../format";
 
 export function Inline({ text }: { text: string }) {
   return (
@@ -14,8 +14,24 @@ export function Inline({ text }: { text: string }) {
  * Renders an answer as a column of focusable blocks. Moving down with the D-pad steps from block to block,
  * and Steam scrolls the focused block into view, so the whole answer can be read without leaving the panel.
  */
-export function AnswerBlocks({ text, chunk = 280, autoFocusFirst = false }: { text: string; chunk?: number; autoFocusFirst?: boolean }) {
-  return <BlockList blocks={parseAnswer(text)} chunk={chunk} autoFocusFirst={autoFocusFirst} />;
+export function AnswerBlocks({ text, chunk = 280, autoFocusFirst = false, paged = false }: { text: string; chunk?: number; autoFocusFirst?: boolean; paged?: boolean }) {
+  const pages = useMemo(() => {
+    const blocks = parseAnswer(text);
+    return paged ? readerPages(blocks) : [blocks];
+  }, [text, paged]);
+  const [index, setIndex] = useState(0);
+  const at = Math.min(index, pages.length - 1);
+  if (!pages.length) return null;
+  return <>
+    {pages.length > 1 && (
+      <Focusable className="qc-reader-row qc-pages" flow-children="horizontal">
+        <DialogButton className="qc-mini-btn" aria-disabled={!at} onClick={() => setIndex(Math.max(0, at - 1))}>←</DialogButton>
+        <span aria-live="polite">{at + 1} / {pages.length}</span>
+        <DialogButton className="qc-mini-btn" aria-disabled={at === pages.length - 1} onClick={() => setIndex(Math.min(pages.length - 1, at + 1))}>→</DialogButton>
+      </Focusable>
+    )}
+    <BlockList blocks={pages[at]} chunk={chunk} autoFocusFirst={autoFocusFirst && !at} />
+  </>;
 }
 
 /** Same focusable layout for any list of blocks (AI answers and web pages). */

@@ -9,7 +9,7 @@ import {
 import { offerWorth } from "../worthBus";
 import { useEffect, useRef, useState } from "react";
 import { FaChevronDown, FaChevronRight, FaChevronUp, FaCog, FaComments, FaKeyboard, FaMicrophone, FaPlus, FaRegCommentDots, FaTrash } from "react-icons/fa";
-import { ask, AskRequest, AnswerModel, getQuota, getState, learnGame, PluginState, Turn, visual, drawn, getRecap, saveRecap, chronicle, saveTurn, accountTurns, eraseGame, funnelOpened, funnelStep } from "../api";
+import { ask, AskRequest, AnswerModel, getQuota, getState, saveSettings, learnGame, PluginState, Turn, visual, drawn, getRecap, saveRecap, chronicle, saveTurn, accountTurns, eraseGame, funnelOpened, funnelStep } from "../api";
 import { deckMid, mergeShared } from "../accountSync";
 import { TalkTab } from "./TalkTab";
 import { FirstAsk } from "./FirstAsk";
@@ -152,6 +152,20 @@ export function QuickAccessPanel() {
   // One ask button (owner, Nov 21 2026, as desktop 0.9.7): no Pro / Fast pick. Every question asks for a best answer;
   // the server answers with a quick one when today's best answers are used. The note stays until the next question.
   const [modelNote, setModelNote] = useState("");
+
+  const [savingMode, setSavingMode] = useState(false);
+  const [modeFailed, setModeFailed] = useState(false);
+  const chooseMode = async (mode: "standard" | "roleplay") => {
+    if (!ps || savingMode || chat.busy || mode === ps.settings.mode) return;
+    stopVoice();
+    setSavingMode(true);
+    setModeFailed(false);
+    try {
+      if (!await saveSettings({ mode })) throw new Error("save");
+      setPs(prev => prev && ({ ...prev, settings: { ...prev.settings, mode } }));
+    } catch { setModeFailed(true); }
+    finally { setSavingMode(false); }
+  };
 
   const refreshState = async () => {
     try {
@@ -450,7 +464,7 @@ export function QuickAccessPanel() {
           }).catch(() => {});
         }
         // Read aloud as the desktop's pop-up card does (owner, Dec 4 2026): the first part, with the menu open or closed.
-        readAnswer(answerTurn.visualId!, res.text, liveGame?.name || fallbackGameName(getChat().gameKey));
+        if (sameGame) readAnswer(answerTurn.visualId!, res.text, liveGame?.name || fallbackGameName(getChat().gameKey), false, req.mode === "roleplay");
         if (answerTurn.checkId && answerTurn.shot && answerTurn.points) {
           const { checkId, shot, points } = answerTurn;
           // After the answer is stored (the check finds it again by its checkId).
@@ -639,29 +653,41 @@ export function QuickAccessPanel() {
             </PanelSectionRow>
           )}
           <PanelSectionRow>
-            {/* The full answer, one focus stop per paragraph: keep pressing down to read it all. */}
+            {/* A short page at a time. Full answer keeps its uninterrupted layout. */}
             {last.turn.collapsed ? (
               <ReportedNote turnIndex={last.index} />
             ) : (
-              <div className="qc-answer" key={last.index}>
-                <AnswerBlocks text={answer} autoFocusFirst={chat.freshAnswer} />
+              <div className="qc-answer" key={`${chat.gameKey}:${last.turn.visualId || last.index}`}>
+                <AnswerBlocks paged text={answer} autoFocusFirst={chat.freshAnswer} />
                 {/* Which model answered (owner, Nov 22 2026: e.g. "Gemini 4 Hydrogen (medium)"), under the answer as on the
                     desktop (Nov 24 2026). */}
                 {modelLabel(last.turn.model) && <div className="qc-answer-kind qc-muted qc-answer-kind-end">{modelLabel(last.turn.model)}</div>}
               </div>
             )}
           </PanelSectionRow>
+          {!last.turn.collapsed && (
+            <PanelSectionRow>
+              <Focusable className="qc-reader-row" flow-children="horizontal">
+                <DialogButton className="qc-mini-btn" onClick={() => openPage(ANSWER_ROUTE)}>
+                  {last.turn.sourceLinks?.length ? t("answer.fullSources", { n: last.turn.sourceLinks.length }) : t("answer.full")}
+                </DialogButton>
+                {/* Read aloud / Keep reading / Stop (owner, Dec 4 2026, as the desktop's card and its Keep reading). */}
+                {(() => {
+                  const r = askReading();
+                  const mine = r.id === (last.turn.visualId || `a${last.index}`);
+                  if (mine && r.reading) return <DialogButton className="qc-mini-btn qc-read-btn" onClick={() => stopVoice()}>■ {t("answer.stopReading")}</DialogButton>;
+                  if (mine && r.more) return <DialogButton className="qc-mini-btn qc-read-btn" onClick={() => readMore(ps?.settings.mode === "roleplay")}>🔊 {t("answer.keepReading")}</DialogButton>;
+                  return <DialogButton className="qc-mini-btn qc-read-btn" onClick={() => readAnswer(last.turn.visualId || `a${last.index}`, last.turn.text, game?.name || fallbackGameName(getChat().gameKey), true, ps?.settings.mode === "roleplay")}>🔊 {t("answer.readAloud")}</DialogButton>;
+                })()}
+              </Focusable>
+            </PanelSectionRow>
+          )}
           {marked && (
             <PanelSectionRow>
               {/* The AI marked spots on the screenshot: they're drawn on it in the full answer. */}
               <ButtonItem layout="below" onClick={() => openPage(ANSWER_ROUTE)}>
                 📍 {t(marked.points!.length === 1 ? "shot.marked1" : "shot.markedN", { n: marked.points!.length })}
               </ButtonItem>
-            </PanelSectionRow>
-          )}
-          {!!last.turn.steps?.length && !last.turn.collapsed && (
-            <PanelSectionRow>
-              <QuestLog turn={last.turn} turnIndex={last.index} />
             </PanelSectionRow>
           )}
           {/* Its drawing (drawn answers): first, when there is one. */}
@@ -673,7 +699,7 @@ export function QuickAccessPanel() {
           {/* Its picture or video: it arrives a few seconds after the answer. */}
           {!last.turn.collapsed && last.turn.visual && !last.turn.visualHidden && (
             <PanelSectionRow>
-              <DeckVisual visual={last.turn.visual} visualRef={last.turn.visualRef} onWrong={() => hideVisual(last.index)} />
+              <DeckVisual compact visual={last.turn.visual} visualRef={last.turn.visualRef} onWrong={() => hideVisual(last.index)} />
             </PanelSectionRow>
           )}
           {!last.turn.collapsed && (
@@ -686,17 +712,6 @@ export function QuickAccessPanel() {
                     {t("one.answerInFull")}
                   </DialogButton>
                 )}
-                <DialogButton className="qc-mini-btn" onClick={() => openPage(ANSWER_ROUTE)}>
-                  {last.turn.sourceLinks?.length ? t("answer.fullSources", { n: last.turn.sourceLinks.length }) : t("answer.full")}
-                </DialogButton>
-                {/* Read aloud / Keep reading / Stop (owner, Dec 4 2026, as the desktop's card and its Keep reading). */}
-                {(() => {
-                  const r = askReading();
-                  const mine = r.id === last.turn.visualId;
-                  if (mine && r.reading) return <DialogButton className="qc-mini-btn qc-read-btn" onClick={() => stopVoice()}>■ {t("answer.stopReading")}</DialogButton>;
-                  if (mine && r.more) return <DialogButton className="qc-mini-btn qc-read-btn" onClick={() => readMore()}>🔊 {t("answer.keepReading")}</DialogButton>;
-                  return <DialogButton className="qc-mini-btn qc-read-btn" onClick={() => readAnswer(last.turn.visualId || `a${last.index}`, last.turn.text, game?.name || fallbackGameName(getChat().gameKey), true)}>🔊 {t("answer.readAloud")}</DialogButton>;
-                })()}
                 {/* (Report this answer is on the full answer page: owner, Nov 24 2026, Deck audit, one row less here.) */}
               </Focusable>
             </PanelSectionRow>
@@ -886,7 +901,7 @@ export function QuickAccessPanel() {
     <PanelSection>
       {logTurn ? (
         <PanelSectionRow>
-          <QuestLog turn={logTurn.turn} turnIndex={logTurn.index} onNextTurn={canNextTurn ? nextTurn : undefined} nextTurnDisabled={chat.busy || !ps} />
+          <QuestLog compact key={`${chat.gameKey}:${logTurn.turn.visualId || logTurn.index}`} turn={logTurn.turn} turnIndex={logTurn.index} onNextTurn={canNextTurn ? nextTurn : undefined} nextTurnDisabled={chat.busy || !ps} />
         </PanelSectionRow>
       ) : (
         <PanelSectionRow>
@@ -1012,6 +1027,17 @@ export function QuickAccessPanel() {
           {/* A new answer scrolls here: Speak stays in view with the answer under it (owner, Dec 4 2026). */}
           <div ref={answerTop} />
           {speakRow}
+          {ps && <PanelSectionRow>
+            <Focusable flow-children="horizontal" className="qc-reader-row qc-voice">
+              {(["standard", "roleplay"] as const).map(mode => (
+                <DialogButton key={mode} aria-pressed={ps.settings.mode === mode} aria-disabled={savingMode || chat.busy}
+                  className="qc-mini-btn" onClick={() => void chooseMode(mode)}>
+                  {ps.settings.mode === mode ? "✓ " : ""}{t(mode === "roleplay" ? "talkt.immersive" : "mode.standard")}
+                </DialogButton>
+              ))}
+            </Focusable>
+            {modeFailed && <div role="alert">{t("settings.failed", { error: t("settings.style") })}</div>}
+          </PanelSectionRow>}
           <PanelSection>
             {/* (Help me here moved to the Talk tab, Dec 1 2026; its note lands here in Ask.) */}
             {prevRow}
@@ -1041,10 +1067,10 @@ export function QuickAccessPanel() {
 
           {composer}
 
-          {!!areaLog.facts?.worth && (
+          {(!!areaLog.facts?.worth || !!logTurn) && (
             <PanelSectionRow>
               <DialogButton className="qc-sug" onClick={() => setTab("log")}>
-                <span className="qc-sug-text">{t("logfacts.worth")}</span>
+                <span className="qc-sug-text">{t(areaLog.facts?.worth ? "logfacts.worth" : "tab.log")}</span>
                 <FaChevronRight className="qc-sug-go" aria-hidden="true" />
               </DialogButton>
             </PanelSectionRow>

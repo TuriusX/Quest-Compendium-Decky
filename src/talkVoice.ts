@@ -54,27 +54,39 @@ export function mergeTalkMsgs(a: TalkMsg[], b: TalkMsg[], keep = 40): TalkMsg[] 
 // first part is read; Keep reading reads the next.
 const READ_WORDS = 65;
 const wordCount = (s: string) => String(s || "").split(/\s+/).filter(Boolean).length;
-function plainSpoken(s: string): string {
-  return String(s || "")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/^#+\s*(.*?)[.:]?\s*$/gm, "$1.")
-    .replace(/^\s*(?:[-•*]|\d+[.)])\s+/gm, "")
-    .replace(/[*_`~>|]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+// Presentation only. Keep the original text, including exact map positions, in the answer.
+export function spokenAnswer(text: string): string {
+  const words = String(text || '')
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/!?\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/\[\^?\d+\]|https?:\/\/\S+|<\/?[a-z][^>\n]*>/gi, '')
+    .replace(/^(?=[ \t:|]*---)[ \t:|-]+$/gm, '')
+    .replace(/^[ \t]*[>|]+|[|][ \t]*$/gm, '')
+    .replace(/[ \t]*\|[ \t]*/g, ', ')
+    .replace(/^[ \t]*(?:(?:#{1,6}|[-*•+▪‣]|\d{1,3}[.)])[ \t]+)+/gm, '')
+    .replace(/[*_`~]/g, '')
+    // Named landmarks often have a redundant map reference. Keep unlabelled numeric
+    // pairs, standalone destinations, stats, dice, puzzle combinations and explicit directions.
+    .replace(/(\p{L}[\p{L}’'-]{0,80})[ \t]*\([ \t]*X\s*:?\s*[+−-]?\d+(?:\.\d+)?[,;\s]+Y\s*:?\s*[+−-]?\d+(?:\.\d+)?\s*\)/giu,
+      (all, word) => /^(?:at|to|is|are|near|from|coordinates?|position|go|and|or)$/i.test(word) ? all : word)
+    .split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  return words.map((line, i) => i + 1 < words.length && !/[.!?…,:;。！？：]["'”’)]?$/.test(line) ? line + '.' : line)
+    .join(' ').replace(/\s+/g, ' ').trim();
 }
+
 export function spokenParts(text: string): string[] {
   // Paragraphs: blank lines, and each list item on its own.
   const paras = String(text || "")
     .split(/\n\s*\n|\n(?=\s*(?:[-•*]|\d+[.)])\s)/)
-    .map(plainSpoken)
+    .map(spokenAnswer)
+    .filter(Boolean)
+    .map((line, i, all) => i + 1 < all.length && !/[.!?…,:;。！？：]["'”’)]?$/.test(line) ? line + "." : line)
     .filter(Boolean);
   const parts: string[] = [];
   let cur = "";
   for (const p of paras) {
     // A long paragraph goes sentence by sentence (so a part can end inside it, at a sentence's end).
-    const pieces = wordCount(p) > READ_WORDS * 1.5 ? (p.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) || [p]).map((x) => x.trim()).filter(Boolean) : [p];
+    const pieces = wordCount(p) > READ_WORDS * 1.5 ? p.split(/(?<=[.!?…])\s+|(?<=[。！？])/u).map((x) => x.trim()).filter(Boolean) : [p];
     for (const piece of pieces) {
       // (A paragraph that would take it well past the mark waits for the next part; up to 30% over, it's finished.)
       if (cur && wordCount(cur) + wordCount(piece) > READ_WORDS * 1.3 && wordCount(cur) >= READ_WORDS * 0.5) {

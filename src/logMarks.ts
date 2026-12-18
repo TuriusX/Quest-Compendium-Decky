@@ -58,17 +58,17 @@ export function partitionPicks<T extends { id: string; elsewhere?: boolean; alia
 }
 
 const words: Record<string, string[]> = {
-  en: ['Pin','Unpin','Mark found','Hide','Found','Hidden','Restore','Elsewhere or later'],
-  es: ['Fijar','Desfijar','Ya lo tengo','Ocultar','Encontrados','Ocultos','Restaurar','En otro lugar o más tarde'],
-  pt: ['Fixar','Desafixar','Já encontrei','Ocultar','Encontrados','Ocultos','Restaurar','Em outro local ou depois'],
-  de: ['Anheften','Lösen','Gefunden','Ausblenden','Gefunden','Ausgeblendet','Einblenden','Woanders oder später'],
-  fr: ['Épingler','Détacher','Obtenu','Masquer','Trouvés','Masqués','Restaurer','Ailleurs ou plus tard'],
-  ru: ['Закрепить','Открепить','Уже есть','Скрыть','Найдено','Скрыто','Вернуть','В другом месте или позже'],
-  ja: ['固定','固定解除','入手済みにする','隠す','入手済み','非表示','元に戻す','別の場所・後で'],
-  ko: ['고정','고정 해제','획득 완료','숨기기','획득함','숨김','복원','다른 장소 또는 나중에'],
-  zh: ['置顶','取消置顶','标为已获得','隐藏','已获得','已隐藏','恢复','其他地点或稍后'],
+  en: ['Pin','Unpin','Mark found','Hide','Found','Hidden','Restore','Elsewhere or later','Best for'],
+  es: ['Fijar','Desfijar','Ya lo tengo','Ocultar','Encontrados','Ocultos','Restaurar','En otro lugar o más tarde','Ideal para'],
+  pt: ['Fixar','Desafixar','Já encontrei','Ocultar','Encontrados','Ocultos','Restaurar','Em outro local ou depois','Ideal para'],
+  de: ['Anheften','Lösen','Gefunden','Ausblenden','Gefunden','Ausgeblendet','Einblenden','Woanders oder später','Geeignet für'],
+  fr: ['Épingler','Détacher','Obtenu','Masquer','Trouvés','Masqués','Restaurer','Ailleurs ou plus tard','Idéal pour'],
+  ru: ['Закрепить','Открепить','Уже есть','Скрыть','Найдено','Скрыто','Вернуть','В другом месте или позже','Кому подходит'],
+  ja: ['固定','固定解除','入手済みにする','隠す','入手済み','非表示','元に戻す','別の場所・後で','おすすめ'],
+  ko: ['고정','고정 해제','획득 완료','숨기기','획득함','숨김','복원','다른 장소 또는 나중에','추천 대상'],
+  zh: ['置顶','取消置顶','标为已获得','隐藏','已获得','已隐藏','恢复','其他地点或稍后','适合'],
 };
 export function pickText(locale: string) {
-  const [pin, unpin, collect, hide, found, hidden, restore, elsewhere] = words[locale] || words.en;
-  return { pin, unpin, collect, hide, found, hidden, restore, elsewhere };
+  const [pin, unpin, collect, hide, found, hidden, restore, elsewhere, fit] = words[locale] || words.en;
+  return { pin, unpin, collect, hide, found, hidden, restore, elsewhere, fit };
 }

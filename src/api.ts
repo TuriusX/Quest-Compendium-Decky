@@ -333,7 +333,7 @@ export const worthFill = callable<[ticket: string, place: string], WorthResult>(
 export interface AreaFactsResult {
   ok: boolean;
   worth?: {
-    gear: { aliases?: string[]; elsewhere?: boolean; id: string; name: string; kind?: string; rarity?: string; why?: string; where?: string; how?: string; missable?: boolean; lockout?: string; lost?: string; confirmed?: boolean; card?: { rid: string; page?: { url: string; title: string; site: string }; pic?: string } }[];
+    gear: { aliases?: string[]; elsewhere?: boolean; id: string; name: string; kind?: string; rarity?: string; effect?: string; fit?: string; slot?: string; why?: string; where?: string; how?: string; missable?: boolean; lockout?: string; lost?: string; confirmed?: boolean; card?: { rid: string; page?: { url: string; title: string; site: string }; pic?: string } }[];
     quests: { id: string; name: string; giver?: string; reward?: string; confirmed?: boolean }[];
     people: { id: string; name: string; why?: string; where?: string; confirmed?: boolean }[];
     todo: { id: string; name: string; why?: string; confirmed?: boolean }[];

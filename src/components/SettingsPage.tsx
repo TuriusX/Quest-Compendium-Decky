@@ -1,6 +1,6 @@
 import { ButtonItem, DropdownItem, Field, PanelSection, PanelSectionRow, Spinner, TextField, ToggleField } from "@decky/ui";
 import { useEffect, useState } from "react";
-import { getQuota, getState, Mode, PluginState, saveSettings, Settings, testScreenshot, unlink } from "../api";
+import { getQuota, getState, PluginState, saveSettings, Settings, testScreenshot, unlink } from "../api";
 import { siteLabel } from "../browser";
 import { LOCALE_OPTIONS, LocaleSetting, setLocaleSetting, useT } from "../i18n";
 import { setChat, useChat } from "../store";
@@ -13,13 +13,13 @@ import { LinkView } from "./LinkView";
 import { CheckForUpdates, UpdateNotice } from "./UpdateNotice";
 import { PerfCheck } from "./PerfCheck";
 
-// Min-Max was removed (owner, Nov 16 2026, as on the desktop).
-const MODES: Mode[] = ["standard", "roleplay"];
+import { talkPrefs, setTalkPref } from "../talk";
 
 /** Settings and account, moved out of the Quick Access panel so the panel stays focused on asking and reading. */
 export function SettingsPage() {
   const t = useT();
   const chat = useChat();
+  const [read, setRead] = useState(() => talkPrefs().read);
   const [ps, setPs] = useState<PluginState | null>(null);
   const [backendDown, setBackendDown] = useState(false);
   const [showLink, setShowLink] = useState(false);
@@ -94,13 +94,8 @@ export function SettingsPage() {
               />
             </PanelSectionRow>
             <PanelSectionRow>
-              <DropdownItem
-                label={t("settings.style")}
-                description={t("settings.styleDesc")}
-                rgOptions={MODES.map((m) => ({ data: m, label: t(`mode.${m}`) }))}
-                selectedOption={ps.settings.mode}
-                onChange={(opt) => updateSettings({ mode: opt.data as Mode })}
-              />
+              <ToggleField label={t("talkt.read")} checked={read}
+                onChange={(on) => { setTalkPref("read", on); setRead(on); }} />
             </PanelSectionRow>
             <PanelSectionRow>
               <ToggleField

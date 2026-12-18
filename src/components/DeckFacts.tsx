@@ -126,15 +126,16 @@ export function DeckFacts({ scope, facts, finding }: ReturnType<typeof useDeckFa
             {g.rarity && <span className="qc-facts-rar" style={{ color: rarityColor(g.rarity) }}> {g.rarity}</span>}
             {(g.missable || g.lost) && <span className="qc-facts-miss">{t("logfacts.missable")}</span>}
           </span>
-          {!open && g.why && <span className="qc-good-summary">{g.why}</span>}
-          {!open && (g.where || !g.why && g.how) && <span className="qc-good-summary qc-good-location">{g.where || g.how}</span>}
+          {!open && (g.effect || g.why) && <span className="qc-good-summary">{g.effect || g.why}</span>}
+          {!open && (g.where || !g.why && !g.effect && g.how) && <span className="qc-good-summary qc-good-location">{g.where || g.how}</span>}
           {(g.lost || g.lockout) && <span className="qc-facts-warn">{g.lost ? t("logfacts.goneAt", { when: g.lost }) : g.lockout}</span>}
         </span>
       </DialogButton>
       {open && (
         <div className="qc-card">
           {g.card?.pic && !broken.has(g.id) && <img className="qc-card-pic" src={g.card.pic} alt={g.name} />}
-          {g.why && <span className="qc-facts-sub">{g.why}</span>}
+          {(g.effect || g.why) && <span className="qc-facts-sub">{g.effect || g.why}</span>}
+          {g.fit && (g.effect || !g.why?.includes(g.fit)) && <span className="qc-facts-sub"><b>{words.fit}</b> · {g.fit}</span>}
           {g.where && <span className="qc-facts-sub"><b>{t("card.where")}</b> {g.where}</span>}
           {g.how && <span className="qc-facts-sub"><b>{t("card.how")}</b> {g.how}</span>}
           {g.confirmed === false && <span className="qc-card-note">{t("card.unchecked")}</span>}

@@ -72,7 +72,21 @@ export function parseAnswer(raw: string): Block[] {
  */
 export function chunkText(text: string, max = 280): string[] {
   if (text.length <= max) return [text];
-  const sentences = text.match(/[^.!?]+(?:[.!?]+["')\]]*|$)\s*/g) ?? [text];
+  // Keep 1.5 and abbreviations intact. Hard-wrap unpunctuated stretches
+  // at a word when possible, using code points for scripts without spaces.
+  const sentences = text.split(/(?<=[.!?…]\s)|(?<=[。！？])/u).flatMap(sentence => {
+    const pieces: string[] = [];
+    let rest = sentence;
+    while (rest.length > max && max > 1) {
+      const prefix = Array.from(rest).slice(0, max).join("");
+      const space = prefix.lastIndexOf(" ");
+      const end = space > max / 2 ? space + 1 : prefix.length;
+      pieces.push(rest.slice(0, end));
+      rest = rest.slice(end);
+    }
+    if (rest) pieces.push(rest);
+    return pieces;
+  });
   const out: string[] = [];
   let cur = "";
   for (const s of sentences) {
@@ -120,4 +134,28 @@ export function storyPhrase(story: string | null | undefined): string {
   const stripped = t.replace(/^(the\s+)?(player|party|you)(\s+(is|are|has|have|was|were)|['’](s|re|ve))?\s+(currently\s+|now\s+|just\s+|still\s+)*/i, '');
   if (stripped !== t && stripped) t = stripped.charAt(0).toUpperCase() + stripped.slice(1);
   return t.replace(/\.$/, '').trim();
+}
+
+// Split before a heading when it would be stranded. A continued list item
+// keeps its marker on the first piece only. Full answers still use parseAnswer.
+export function readerPages(blocks: Block[]): Block[][] {
+  const pages: Block[][] = [];
+  let page: Block[] = [];
+  let used = 0;
+  for (const block of blocks) {
+    const parts = chunkText(block.text, 235);
+    parts.forEach((text, i) => {
+      const piece: Block = i ? { kind: "text", text } : { ...block, text };
+      const reserve = piece.kind === "heading" ? 235 : 0;
+      if (page.length && (page.length >= (reserve ? 3 : 4) || used + text.length + reserve > 480)) {
+        pages.push(page);
+        page = [];
+        used = 0;
+      }
+      page.push(piece);
+      used += text.length;
+    });
+  }
+  if (page.length) pages.push(page);
+  return pages;
 }
