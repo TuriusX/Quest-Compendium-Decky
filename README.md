@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://questcompendium.com/steam-deck/"><img src="docs/icon.png" width="84" alt="Quest Compendium Steam Deck setup"></a>
+  <a href="https://questcompendium.com/steam-deck/"><img src="docs/icon.svg" width="84" alt="Quest Compendium Steam Deck setup"></a>
 </p>
 
 <h1 align="center">Quest Compendium for Steam Deck</h1>
@@ -27,7 +27,7 @@
 
 You’ll need [Decky Loader](https://decky.xyz/), Gaming Mode and an internet connection. Quest Compendium is available through **DeckyHub**, an independent catalog that installs the plugin from this repository’s [GitHub releases](https://github.com/TuriusX/Quest-Compendium-Decky/releases). It’s separate from the official Decky Plugin Store.
 
-1. Open [DeckyHub](https://deckyhub.com/) and search for **Quest Compendium**.
+1. In **DeckyHub → Discover**, search for [Quest Compendium](https://deckyhub.com/plugins/quest-compendium-decky.html).
 2. Choose the listing by **TuriusX** and select **Install**.
 3. Start a game. Press **…** to open Quick Access, select the Decky plug icon and open **Quest Compendium**.
 
@@ -80,7 +80,7 @@ The monthly plan includes a seven-day free trial. [Compare plans](https://questc
 
 ## Privacy
 
-No screenshot, recording or question leaves your Deck until you ask or talk.
+The illustrated example runs on your Deck. It never sends a question, screenshot or recording.
 
 - **When you ask:** your question, the name of the running game, up to your last 10 conversation turns, and (if
   "Include screenshot" is on) one screenshot are sent to the Quest Compendium server, which forwards them to
@@ -96,7 +96,7 @@ No screenshot, recording or question leaves your Deck until you ask or talk.
   what's worth getting there (no screenshot, no question).
 - **Stored on your Deck:** your settings, a random guest ID, and (if linked) sign-in tokens, in Decky's settings folder for
   this plugin, readable only by your user. Unlink from the Account section to remove the tokens.
-- **Not in the plugin:** no analytics or tracking.
+- **Usage counts.** A random installation ID lets the server count the first panel open, sign-in, game detected, question and return on a later day. These events include the plugin version, first-use date and whether the installation predates counting. They contain no questions, game titles, screenshots or audio. A linked account's sign-in token lets the server exclude owner and test installs.
 
 The server's own data handling is described in the [Quest Compendium privacy policy](https://quest-compendium-890629309063.us-east1.run.app/privacy).
 
