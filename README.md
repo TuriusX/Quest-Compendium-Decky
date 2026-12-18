@@ -10,43 +10,46 @@
 
 <p align="center">
   <strong><a href="https://questcompendium.com/steam-deck/">Setup&nbsp;guide</a></strong> ·
-  <a href="#install">Install&nbsp;with&nbsp;DeckyHub</a> ·
+  <a href="#install">Copy&nbsp;install&nbsp;URL</a> ·
+  <a href="#install-with-deckyhub">DeckyHub</a> ·
   <a href="https://github.com/TuriusX/Quest-Compendium-Decky/releases/latest/download/quest-compendium-decky.zip">Download&nbsp;ZIP</a> ·
   <a href="https://github.com/TuriusX/Quest-Compendium">Windows</a> ·
   <a href="https://quest-compendium-890629309063.us-east1.run.app/">Open&nbsp;web&nbsp;app</a>
 </p>
 
 <p align="center">
-  <img src="docs/ask.png" width="320" align="top" alt="Ask on Steam Deck with two editable Elden Ring questions and a free screenshot example">
-  <img src="docs/quest-log.png" width="320" align="top" alt="Quest Log showing one step complete and two remaining for the Whetstone Knife">
+  <img src="docs/panel.jpg" width="49%" align="top" alt="Ask on Steam Deck with two editable Elden Ring questions and a free screenshot example">
+  <img src="docs/answer.jpg" width="49%" align="top" alt="Quest Log showing one step complete and two remaining for the Whetstone Knife">
 </p>
 
 *Finding the Whetstone Knife in [Limgrave](https://questcompendium.com/guides/elden-ring/limgrave/). The gold Q opens your checklist without losing your place in Ask.*
 
+[View the Ask panel](docs/ask.png) · [View the Quest Log](docs/quest-log.png)
+
 ## Install
 
-You’ll need [Decky Loader](https://decky.xyz/), Gaming Mode and an internet connection. Quest Compendium is available through **DeckyHub**, an independent catalog that installs the plugin from this repository’s [GitHub releases](https://github.com/TuriusX/Quest-Compendium-Decky/releases). It’s separate from the official Decky Plugin Store.
+Both methods install the same plugin. You’ll need [Decky Loader](https://decky.xyz/), Gaming Mode and an internet connection. Choose either option below.
 
-1. In **DeckyHub → Discover**, search for [Quest Compendium](https://deckyhub.com/plugins/quest-compendium-decky.html).
-2. Choose the listing by **TuriusX** and select **Install**.
-3. Start a game. Press **…** to open Quick Access, select the Decky plug icon and open **Quest Compendium**.
-
-<details>
-<summary><strong>Install or update manually with a URL or ZIP</strong></summary>
+### Copy and paste the install URL
 
 1. In Gaming Mode, open Quick Access, then Decky and its settings cog.
 2. Enable **Developer Mode**. Open **Developer** and select **Install Plugin from URL**.
 3. Paste the following address and confirm.
 
-   ```text
-   https://github.com/TuriusX/Quest-Compendium-Decky/releases/latest/download/quest-compendium-decky.zip
-   ```
+```text
+https://github.com/TuriusX/Quest-Compendium-Decky/releases/latest/download/quest-compendium-decky.zip
+```
 
-   You can also [download the ZIP](https://github.com/TuriusX/Quest-Compendium-Decky/releases/latest/download/quest-compendium-decky.zip) and choose **Install Plugin from ZIP**.
+You can also [download the ZIP](https://github.com/TuriusX/Quest-Compendium-Decky/releases/latest/download/quest-compendium-decky.zip) and choose **Install Plugin from ZIP**.
 
-Repeat the manual install to update, or manage updates through DeckyHub.
+### Install with DeckyHub
 
-</details>
+DeckyHub is an independent catalog. It installs the plugin from this repository’s [GitHub releases](https://github.com/TuriusX/Quest-Compendium-Decky/releases).
+
+1. In **DeckyHub → Discover**, search for [Quest Compendium](https://deckyhub.com/plugins/quest-compendium-decky.html).
+2. Choose the listing by **TuriusX** and select **Install**.
+
+Start a game. Press **…** to open Quick Access, select the Decky plug icon and open **Quest Compendium**. For updates, use **Settings → Check for updates** in the plugin, repeat the URL install or use DeckyHub.
 
 ## Your first question in [1.0](https://github.com/TuriusX/Quest-Compendium-Decky/releases/latest)
 
