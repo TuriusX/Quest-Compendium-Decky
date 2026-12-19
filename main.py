@@ -2309,7 +2309,11 @@ class Plugin:
         # and the entries ticked there, so an answer can mark the guide's unticked ones it sees.
         place = req.get("place")
         if isinstance(place, dict) and str(place.get("name") or "").strip():
-            payload["place"] = {"name": str(place["name"]).strip()[:80], "confirmed": False}
+            payload["place"] = {"name": str(place["name"]).strip()[:80], "confirmed": place.get("confirmed") is True}
+        if isinstance(req.get("installment"), str) and req["installment"].strip():
+            payload["installment"] = req["installment"].strip()[:80]
+        if req.get("generalAdvice") is True:
+            payload["generalAdvice"] = True
         done = req.get("guideDone")
         if isinstance(done, dict) and str(done.get("slug") or "").strip() and isinstance(done.get("ids"), list):
             payload["guideDone"] = {
@@ -2356,6 +2360,8 @@ class Plugin:
                 screenshot_state = "attached"
             else:
                 screenshot_state, screenshot_error = "failed", shot["error"]
+        if req.get("requireArea") and not shot_url and not payload.get("place") and not payload.get("generalAdvice"):
+            return {"ok": False, "needsArea": True, "screenshot": screenshot_state, "screenshotError": screenshot_error}
         # Drawn answers (owner, Nov 18 2026): this question's screenshot, kept in memory a few minutes for its drawing
         # (drawn() below); a question without one clears it. Never written to disk.
         self._last_shot = shot_url

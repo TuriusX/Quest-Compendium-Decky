@@ -164,6 +164,9 @@ export interface GameInfo {
 }
 
 export interface AskRequest {
+  installment?:string;
+  generalAdvice?:boolean;
+  requireArea?:boolean;
   question: string;
   mode: Mode;
   includeScreenshot: boolean;
@@ -176,7 +179,7 @@ export interface AskRequest {
   /** The Deck's time zone, so the day's questions reset at local midnight. */
   timeZone?: string;
   /** Where the player last was (the latest answer's place, not confirmed). */
-  place?: { name: string };
+  place?: { name: string; confirmed?:boolean };
   /** The entries ticked in that place's guide area, so the answer can mark the unticked ones it sees. */
   guideDone?: { slug: string; ids: string[] } | null;
   /** A quick question's id (src/quick.ts): the server adds what it asks for. */
@@ -191,6 +194,7 @@ export interface AskRequest {
 }
 
 export interface AskResult {
+  needsArea?:boolean;
   ok: boolean;
   /** A quick reply (one question tab, Dec 13 2026: small talk or a short follow-up); not counted. */
   chat?: boolean;

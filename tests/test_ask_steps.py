@@ -85,6 +85,18 @@ async def run():
     check("inventory icon uses the app image route", ic.get("card",{}).get("pic")==
           f"http://127.0.0.1:{PORT}/api/wiki-pic/"+"a"*32)
 
+    await p.ask({"question":"gear", "quick":"gear", "game":{"name":"Example Collection"},
+                 "installment":"Example II", "place":{"name":"  Harbor  ","confirmed":True}})
+    check("area and chosen game survive the bridge", seen["chat"].get("place")=={"name":"Harbor","confirmed":True}
+          and seen["chat"].get("installment")=="Example II")
+    await p.ask({"question":"gear", "quick":"gear", "generalAdvice":True})
+    check("general advice is explicit", seen["chat"].get("generalAdvice") is True)
+    async def fail_capture():
+        return {"ok":False,"error":"capture unavailable"}
+    p._capture = fail_capture
+    before = seen["chat"]
+    r = await p.ask({"question":"where now?", "requireArea":True,"includeScreenshot":True})
+    check("a failed capture asks locally without sending", r.get("needsArea") and seen["chat"] is before)
     r = await p.ask({"question": "refused", "language": "English"})
     check("a refused question (not streamed) reads as before", r.get("ok") is False and "Unauthorized" in str(r.get("error")), r)
 

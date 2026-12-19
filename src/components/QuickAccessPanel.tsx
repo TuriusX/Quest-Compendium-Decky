@@ -1,3 +1,4 @@
+import {collection,installments,specificTitle,needsArea,focusText as contextLabels,type Focus} from "../askFocus";
 import {
   ButtonItem,
   DialogButton,
@@ -357,24 +358,57 @@ export function QuickAccessPanel() {
    */
   // (Help me here was taken out on Dec 1 2026, owner: "It is not needed anymore in these apps.")
 
-  const submit = async (question: string, opts: { shot?: boolean; quick?: QuickId; audio?: string; noChat?: boolean } = {}) => {
+  type Options={shot?:boolean;quick?:QuickId;audio?:string;noChat?:boolean;focus?:Focus;failedShot?:boolean};
+  const lastOptions=useRef<{key:string|null;q:string;opts:Options}|null>(null);
+  const [choice,setChoice]=useState<{key:string|null;q:string;opts:Options;titles?:string[];capture:boolean}|null>(null);
+  const [selected,selectTitle]=useState<{key:string|null;name:string;since:number}|null>(null);
+  const labels=contextLabels(getLocale());
+  useEffect(()=>{setChoice(null);selectTitle(null);},[chat.gameKey]);
+  const canFollow=!!chat.history.length && chat.history[chat.history.length-1].role==="assistant"
+    && !!chat.history[chat.history.length-1].text?.trim()&&!chat.history[chat.history.length-1].chat
+    && !chat.busy&&!chat.pending&&!chat.error&&!chat.limitReached
+    && (!collection(game?.name||"",Number(game?.appId))||selected?.key===chat.gameKey);
+  const submit = async (question:string,opts:Options={})=>{
     const q = question.trim();
     if (!q || getChat().busy || !ps) return;
     const askedIn = getChat().gameKey;
     const running = currentGame() ?? game;
     // Only the game's name and Steam app go with a question (none while "Which game is this?" is unanswered).
     const liveGame = running && !running.ask ? { name: running.name, appId: running.appId } : null;
-    const history = getChat().history;
+    if(opts.quick==="after"&&!canFollow&&!(lastOptions.current?.opts===opts&&getChat().pending===q))return;
+    setChoice(null);
     const sameContext = !running || running.key === askedIn;
+    if(!sameContext){setChat({error:t("game.switch")});return;}
+    const gameName=liveGame?.name||fallbackGameName(askedIn)||"";
+    const appId=Number(liveGame?.appId);
+    const capture=!!(ps.tools.gamescopectl&&running&&!opts.failedShot);
+    const focus={...opts.focus};
+    if(collection(gameName,appId)){
+      const titles=installments(gameName,appId);
+      const prior=selected?.key===askedIn?selected:null;
+      focus.installment=focus.installment||specificTitle(titles,q)||prior?.name;
+      if(!focus.installment){setChoice({key:askedIn,q,opts,titles,capture});return;}
+      focus.fresh=prior?.name!==focus.installment;
+      focus.since=prior&&!focus.fresh?prior.since:Date.now();
+    }
+    const history=getChat().history.filter(m=>!focus.since||Number(m.at)>=focus.since);
+    const placeNow=focus.area||(!focus.fresh&&!focus.generalAdvice&&liveGame?.name?lastPlace(liveGame.name):null);
     const objNow = sameContext ? focusedTurn(history) : null;
+    const includeScreenshot=!!(capture&&(opts.shot||ps.settings.include_screenshot)&&!focus.generalAdvice&&!focus.area);
+    const requireArea=!focus.generalAdvice&&needsArea({game:gameName,question:q,quick:opts.quick,place:placeNow||undefined,
+      voice:!!opts.audio,objective:opts.quick==="next"&&!!objNow?.objective});
+    if(requireArea&&!includeScreenshot){
+      setChoice({key:askedIn,q,opts:{...opts,focus},capture});return;
+    }
     const req: AskRequest = {
+      installment:focus.installment,generalAdvice:focus.generalAdvice,requireArea,
       question: q,
       mode: ps.settings.mode,
       // A screenshot is only useful while a game is actually running.
-      includeScreenshot: (opts.shot || ps.settings.include_screenshot) && ps.tools.gamescopectl && running !== null,
+      includeScreenshot,
       // Only the words go back to the server (not the screenshots kept for the answer page).
       // Talk's too, in the order things were said (owner, Dec 6 2026: Ask didn't know what Talk had just said).
-      history: sharedHistory(getChat().history, getTalk().gameKey === getChat().gameKey ? getTalk().msgs : [], 10),
+      history: sharedHistory(history, !focus.installment&&getTalk().gameKey === getChat().gameKey ? getTalk().msgs : [], 10),
       game: liveGame,
       language: aiLanguageName(),
       // Always a best answer when one is left (the server decides: quick ones after, and for simple lookups).
@@ -386,18 +420,24 @@ export function QuickAccessPanel() {
       ...(sameContext ? {checkedSteps:checkedSteps(history)} : {}),
       ...(opts.noChat ? { noChat: true } : {}),
     };
+    lastOptions.current=opts.audio?null:{key:askedIn,q,opts:{...opts,focus}};
     setWorking({ shot: !!req.includeScreenshot, model: nextKind });
     setModelNote("");
     setChat({ busy: true, pending: q, error: null, notice: null, screenshotNote: null, limitReached: false, signInNudge: false, freshAnswer: false });
     try {
       // Where the player last was (not confirmed) and that guide area's ticks: the answer uses that guide page and can
       // mark the guide's unticked entries it sees. A quick, cached lookup that gives up rather than delay the question.
-      const placeNow = liveGame?.name ? lastPlace(liveGame.name) : null;
-      if (liveGame?.name && placeNow) {
-        req.place = { name: placeNow };
-        req.guideDone = await guideContextFor(liveGame.name, placeNow);
+      if(placeNow){
+        req.place={name:placeNow,confirmed:!!focus.area};
+        if(liveGame?.name&&!focus.installment)req.guideDone=await guideContextFor(liveGame.name,placeNow);
       }
+      if(getChat().gameKey!==askedIn||(currentGame()?.key||askedIn)!==askedIn){setChat({busy:false,pending:null});return;}
       const res = await ask(req);
+      if(res.needsArea){
+        setChat({busy:false,pending:null,screenshotNote:t("answer.shotFailed",{error:res.screenshotError||"?"})});
+        if(getChat().gameKey===askedIn)setChoice({key:askedIn,q,opts:{...opts,focus,failedShot:true},capture:false});
+        return;
+      }
       // `pending` stays set on errors so Retry can send the same question again.
       const patch: Partial<ReturnType<typeof getChat>> = {
         busy: false,
@@ -413,7 +453,9 @@ export function QuickAccessPanel() {
         patch.limitReached = true;
         patch.error = res.text ?? t("answer.limit");
       } else if (res.ok && res.text) {
-        if (liveGame?.name) offerWorth(liveGame.name, res.worth);
+        if(focus.installment&&getChat().gameKey===askedIn)selectTitle({key:askedIn,name:focus.installment,since:focus.since!});
+        if(focus.area&&liveGame?.name)rememberPlace(liveGame.name,focus.area);
+        if (liveGame?.name) offerWorth(focus.installment||liveGame.name, res.worth);
         if (res.place?.name && liveGame?.name) rememberPlace(liveGame.name, res.place.name);
         const askedAt = Date.now();
         const answerTurn: Turn = { role: "assistant", text: res.text, at: askedAt + 1 };
@@ -483,7 +525,7 @@ export function QuickAccessPanel() {
         const vid = fresh.visualId;
         // No running game needed: the server takes the game the question names first, then this one (the running
         // game, else the conversation's, else the last played).
-        const visualGame = liveGame?.name || fallbackGameName(getChat().gameKey);
+        const visualGame = focus.installment || liveGame?.name || fallbackGameName(getChat().gameKey);
         // A voice question's text is the stand-in "Voice message": the server takes the topic from the answer.
         // (One question tab: a spoken question's written-out words, so the video is picked for what was asked.)
         const said = opts.audio ? String(res.heard || "").trim() : "";
@@ -545,7 +587,7 @@ export function QuickAccessPanel() {
   const askQuick = (id: QuickId) => submit(t(quickLabelKey(id)), { quick: id, ...(id === "where" ? { shot: true } : {}) });
   // The chips that fit (as in the desktop app): starters before an answer, two follow-ups after it ("Show me where on
   // screen" needs an answer about a screenshot and a fresh screenshot of the game now).
-  const chips = quickChips({ asked: !!answer, combat: !!last?.turn.combat, canShowWhere: canNextTurn && !!last?.turn.sawShot });
+  const chips = quickChips({ asked: canFollow, combat: !!last?.turn.combat, canShowWhere: canNextTurn && !!last?.turn.sawShot });
   const tab = browser.tab;
   const firstAsk = ONE_TAB && chat.history.length === 0 && !chat.busy;
   const starterGame = game && !game.ask && !game.stream && game.key === chat.gameKey ? game : null;
@@ -626,7 +668,7 @@ export function QuickAccessPanel() {
             <Focusable className={chat.limitReached ? "qc-block qc-note qc-warn" : "qc-block qc-note qc-err"} focusClassName="qc-focused" noFocusRing autoFocus>
               {chat.error}
             </Focusable>
-            {canRetry && <DialogButton onClick={() => submit(chat.pending ?? "")}>{t("ask.retry")}</DialogButton>}
+            {canRetry && <DialogButton onClick={() => submit(chat.pending ?? "",lastOptions.current?.key===chat.gameKey&&lastOptions.current.q===chat.pending?lastOptions.current.opts:{})}>{t("ask.retry")}</DialogButton>}
           </div>
         </PanelSectionRow>
       )}
@@ -731,12 +773,30 @@ export function QuickAccessPanel() {
   // ---- The question box: quick questions, talk, type, Pro / Fast ----
   // Speak first, then the quick questions in one row ending in More..., then typing (owner, Nov 24 2026, Deck audit: on
   // a controller every row is a press; talking is the main way to ask on a Deck).
-  const quickRow = (
+  const resume=(f:Focus,shot=false)=>{
+    if(choice&&choice.key===getChat().gameKey)void submit(choice.q,{...choice.opts,shot,focus:{...choice.opts.focus,...f}});
+  };
+  const quickRow = choice&&choice.key===chat.gameKey ? (
+    <PanelSectionRow>
+      <Focusable className="qc-suggest" flow-children="vertical">
+        <strong>{choice.titles?labels.game:labels.where}</strong>
+        {choice.titles?.length ? choice.titles.map(name=><DialogButton key={name} className="qc-sug" onClick={()=>resume({installment:name})}>{name}</DialogButton>):
+          <DialogButton className="qc-sug" onClick={()=>openTyping({title:choice.titles?labels.game:labels.where,
+            label:choice.titles?labels.game:labels.hint,sendLabel:t("ask.button"),onSend:text=>{
+              const v=text.trim().slice(0,80);if(v)resume(choice.titles?{installment:v}:{area:v});
+            }})}>{choice.titles?labels.game:labels.hint}</DialogButton>}
+        {!choice.titles&&choice.capture&&<DialogButton className="qc-sug" onClick={()=>resume({},true)}>{labels.photo}</DialogButton>}
+        {!choice.titles&&<DialogButton className="qc-sug" onClick={()=>resume({generalAdvice:true})}>{labels.general}</DialogButton>}
+        <DialogButton className="qc-sug" onClick={()=>setChoice(null)}>{labels.cancel}</DialogButton>
+      </Focusable>
+    </PanelSectionRow>
+  ) : (
     <>
       {/* Quick questions as a calm list of suggestions, not a grid of grey boxes (owner, Dec 4 2026: "a bunch of cramped
           together buttons. The grey buttons especially seem amateurish"). */}
       <PanelSectionRow>
         <Focusable className="qc-suggest" flow-children="vertical">
+          {selected&&<DialogButton className="qc-sug" disabled={chat.busy} onClick={()=>selectTitle(null)}>{selected.name} ×</DialogButton>}
           {firstAsk && <FirstAsk key={chat.gameKey} game={starterGame} gameKey={chat.gameKey} ready={!!ps}
             more={moreOpen ? [...chips.shown.slice(starterGame ? 0 : 2), ...chips.extra] : []}
             onSend={(text, quick) => void submit(text, { quick })} />}

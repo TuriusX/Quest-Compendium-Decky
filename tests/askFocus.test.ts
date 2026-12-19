@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {collection,installments,needsArea,specificTitle,focusText} from '../src/askFocus';
+const games=installments('FINAL FANTASY X/X-2 HD Remaster');
+assert.equal(specificTitle(games,'How do I heal in FFX-2?'),'Final Fantasy X-2');
+assert.equal(specificTitle(games,'FFXIV'),undefined);
+assert.equal(collection('Mystery Trilogy'),true);
+assert.equal(collection('Mass Effect 2',1328670),false);
+const context={game:'Stone',question:'Which gear?',quick:'gear'};
+assert.equal(needsArea(context),true);
+assert.equal(needsArea({...context,place:'Harbour'}),false);
+assert.equal(needsArea({...context,photo:true}),false);
+for(const lang of ['en','es','pt','fr','de','ru','zh','ja','ko'])assert.ok(Object.values(focusText(lang)).every(Boolean));
+console.log('Decky question context OK');
