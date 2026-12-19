@@ -3,6 +3,7 @@ import { useState } from "react";
 import { DialogButton, Focusable } from "@decky/ui";
 import type { Turn } from "../api";
 import { QuestFocus } from "./QuestFocus";
+import { beforeChoice } from "../questAction";
 import { taskRows } from "../logFocus";
 import { getLocale, useT } from "../i18n";
 import { toggleStep, answerLooksDone } from "../store";
@@ -34,17 +35,19 @@ export function QuestLog({
   const [expanded,setExpanded] = useState(false);
   const rows=taskRows(turn);
   const steps=turn.steps || [];
-  const warning=steps.find(s=>s.kind==="warning");
   const current=rows.find(r=>!r.done);
+  const leading=!turn.combat && beforeChoice(steps,Number(current?.id));
+  const warning=steps.find((s,i)=>s.kind==="warning" && (i>0 || turn.combat));
   if (!rows.length) return null;
   return (
     <Focusable className="qc-pts qc-focus-log" flow-children="vertical">
+      {leading && <div className="qc-note" style={{color:"#f6d399"}}>⚠ {steps[0].text}</div>}
       <QuestFocus locale={getLocale()} people={people} Button={DialogButton} rows={rows}
         heading={turn.combat?t("log.battle"):undefined}
         goal={turn.title || rows[0].text} complete={!current}
         toggle={s=>toggleStep(turnIndex,Number(s.id))}
         expanded={expanded} expand={setExpanded} context={!turn.combat} ask={ask}/>
-      {current && warning && (turn.combat || rows.length===1 || expanded) && <div className="qc-note" style={{color:"#f6d399"}}>⚠ {warning.label || warning.text}</div>}
+      {!leading && current && warning && (turn.combat || rows.length===1 || expanded) && <div className="qc-note" style={{color:"#f6d399"}}>⚠ {warning.label || warning.text}</div>}
       {/* Looks done (Nov 20 2026): a later screenshot showed this step finished. Offered, never removed by itself. */}
       {turn.looksDone !== undefined && current?.id===String(turn.looksDone) && steps[turn.looksDone] && (
         <div className="qc-looks">

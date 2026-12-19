@@ -140,9 +140,9 @@ export function DeckFacts({ scope, facts, finding, focusStep }: ReturnType<typeo
           {g.how && <span className="qc-facts-sub"><b>{t("card.how")}</b> {g.how}</span>}
           {g.confirmed === false && <span className="qc-card-note">{t("card.unchecked")}</span>}
           <Focusable className="qc-card-btns" flow-children="horizontal">
-            <DialogButton className="qc-card-btn" onClick={() => { mark(g.id, pinned ? undefined : "pin", g.aliases); setOpenItem(null); }}>{pinned ? words.unpin : words.pin}</DialogButton>
+            {!g.temporary && <><DialogButton className="qc-card-btn" onClick={() => { mark(g.id, pinned ? undefined : "pin", g.aliases); setOpenItem(null); }}>{pinned ? words.unpin : words.pin}</DialogButton>
             <DialogButton className="qc-card-btn" onClick={() => { mark(g.id, "found", g.aliases); setOpenItem(null); }}>{words.collect}</DialogButton>
-            <DialogButton className="qc-card-btn" onClick={() => { mark(g.id, "hide", g.aliases); setOpenItem(null); }}>{words.hide}</DialogButton>
+            <DialogButton className="qc-card-btn" onClick={() => { mark(g.id, "hide", g.aliases); setOpenItem(null); }}>{words.hide}</DialogButton></>}
             {g.card?.page && (
               <DialogButton className="qc-card-btn" onClick={() => openInSteamBrowser(g.card!.page!.url)}>📖 {t("card.wiki", { site: g.card.page.site })}</DialogButton>
             )}

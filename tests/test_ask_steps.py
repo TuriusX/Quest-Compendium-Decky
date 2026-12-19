@@ -31,7 +31,7 @@ async def chat(req):
     await resp.prepare(req)
     lines = [{"t": "step", "text": "Checking Barcus's path"}, {"t": "searching"}, {"t": "step", "text": "Tracking Barcus's travels"},
              {"t": "text", "add": "He's in "}, {"t": "text", "add": "Westcliff."},
-             {"t": "done", "status": 200, "text": "He's in Westcliff.", "modelUsed": "Pro", "answeredWith": "pro", "title": "Find Barcus", "nowGoal": True,
+             {"t": "done", "status": 200, "text": "He's in Westcliff.", "modelUsed": "Pro", "answeredWith": "pro", "title": "Find Barcus", "nowGoal": True, "place": {"name":"Old camp"}, "placeRead":{"area":"Market"},
               "steps": [{"kind": "step", "text": "Go to Westcliff"}]}]
     for l in lines:
         await resp.write((json.dumps(l) + "\n").encode())
@@ -42,6 +42,16 @@ async def chat(req):
 async def run():
     app = web.Application()
     app.router.add_post("/api/chat", chat)
+
+    async def visual(req):
+        seen["visual"] = await req.json()
+        return web.json_response({"visual":{"kind":"video","actionStarts":{"0":31,"1":61}}})
+
+    async def icon(req):
+        return web.json_response({"key":"example","card":{"rid":"original","pic":"/api/wiki-pic/" + "a"*32}})
+
+    app.router.add_post("/api/visual", visual)
+    app.router.add_get("/api/worth/item", icon)
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", PORT).start()
@@ -55,11 +65,25 @@ async def run():
     b = seen.get("chat", {})
     check("only checked tasks go to done and the active step keeps its original index",
           b.get("done") == ["Step: Buy a Memory Stone"] and b["objective"]["steps"] == [{"i":2,"text":"Check spell slots"}] and r.get("nowGoal") is True)
+    check("screen location overrides the old area", r.get("place") == {"name":"Market","sure":True})
     check("the question goes streamed", b.get("stream") is True and b.get("question") == "Where is Barcus?" and b.get("activeGame", {}).get("name") == "Fable", b)
     ev = [e[1] for e in decky.emitted if e[0] == "qc_ask_step"]
     check("what it's doing reaches the panel, in order", ev == [{"text": "Checking Barcus's path"}, {"searching": True}, {"text": "Tracking Barcus's travels"}], ev)
     check("the finished answer comes back as before", r.get("ok") is True and r.get("text") == "He's in Westcliff." and r.get("answeredWith") == "pro"
           and r.get("title") == "Find Barcus", r)
+
+    picks = main._steps_from({"steps":[{"kind":"step","text":"Take the silver key",
+                                       "pick":{"name":"Silver Key","kind":"progression","effect":"Opens the gate","url":"untrusted"}}]})
+    check("action items keep the effect but no arbitrary URL", picks[0]["pick"] == {
+          "name":"Silver Key","kind":"progression","effect":"Opens the gate"})
+    context = {"actions":["Unlock the gate", "Cross the bridge"], "completed":["Take the key"], "place":"Gate"}
+    v = await p.visual({"game":"Example", "question":"Where now?", "answer":"Cross the bridge.",
+                        "focus":dict(context,unrelated="excluded")})
+    check("visual context reaches the server and offsets return", seen["visual"].get("focus")==context
+          and v["visual"]["actionStarts"]["1"] == 61)
+    ic = await p.step_icon("Example", 192, "Silver Key")
+    check("inventory icon uses the app image route", ic.get("card",{}).get("pic")==
+          f"http://127.0.0.1:{PORT}/api/wiki-pic/"+"a"*32)
 
     r = await p.ask({"question": "refused", "language": "English"})
     check("a refused question (not streamed) reads as before", r.get("ok") is False and "Unauthorized" in str(r.get("error")), r)

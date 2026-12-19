@@ -392,6 +392,11 @@ def _steps_from(data: Any) -> List[Dict[str, Any]]:
         detail = str(st.get("detail") or "").strip()[:400]
         if detail:
             step["detail"] = detail
+        pick = st.get("pick")
+        if step["kind"] == "step" and isinstance(pick, dict) and isinstance(pick.get("name"), str) and pick["name"].strip():
+            step["pick"] = {"name": pick["name"].strip()[:90], "kind": "progression" if pick.get("kind") == "progression" else "gear"}
+            if isinstance(pick.get("effect"), str):
+                step["pick"]["effect"] = pick["effect"][:180]
         out.append(step)
     return out[:4]
 
@@ -1567,10 +1572,20 @@ class Plugin:
         token, _is_guest, _notice = await self._bearer()
         if token is None:
             return {"ok": False, "visual": None}
+        focus = req.get("focus")
+        context = {}
+        if isinstance(focus, dict) and isinstance(focus.get("actions"), list):
+            for field, size in (("item", 90), ("place", 100)):
+                if isinstance(focus.get(field), str):
+                    context[field] = focus[field][:size]
+            for field, count in (("actions", 4), ("completed", 3)):
+                values = focus.get(field)
+                if isinstance(values, list):
+                    context[field] = [s[:140] for s in values[:count] if isinstance(s, str) and s.strip()]
         status, data = await self._http(
             "POST", "/api/visual",
             # shotOnly: a voice question (its text is the stand-in "Voice message"): the topic comes from the answer.
-            body={"game": game, "question": question, "answer": answer, "client": "deck",
+            body={"game": game, "question": question, "answer": answer, "client": "deck", **({"focus": context} if context.get("actions") else {}),
                   "appVersion": str(decky.DECKY_PLUGIN_VERSION)[:24], **({"shotOnly": True} if req.get("shotOnly") is True else {})},
             token=token, timeout_s=60,
         )
@@ -2106,6 +2121,18 @@ class Plugin:
         except (aiohttp.ClientError, asyncio.TimeoutError, OSError):
             return ""
 
+    async def step_icon(self, game: str, app_id: int, item: str) -> Dict[str, Any]:
+        """Only verified inventory icons can move between rooms."""
+        q = urlencode({"game": str(game or "")[:120], "item": str(item or "")[:90]})
+        if type(app_id) is int and 0 < app_id <= 0x7fffffff:
+            q += "&appId=" + str(app_id)
+        status, data = await self._guide_http(f"/api/worth/item?{q}")
+        card = data.get("card") if status == 200 and isinstance(data, dict) else None
+        if not isinstance(card, dict) or not re.fullmatch(r"/api/wiki-pic/[0-9a-f]{24,40}", str(card.get("pic", ""))):
+            return {}
+        card["pic"] = self._api_base().rstrip("/") + card["pic"]
+        return {"key": data.get("key"), "card": card}
+
     async def worth_area(self, game: str, place: str, lang: str = "en", app_id: int = 0) -> Dict[str, Any]:
         """"Worth getting here" for a place, any game, guide or not (the server's GET /api/worth)."""
         q = urlencode({"game": str(game or "")[:120], "place": str(place or "")[:120], "log": "1", "lang": str(lang or "en")[:8]})
@@ -2408,10 +2435,13 @@ class Plugin:
             # Where the server thinks the player is (the guide uses it to offer "where you are"), and the story beat.
             place = data.get("place")
             if isinstance(place, dict) and str(place.get("name") or "").strip():
-                result["place"] = {"name": str(place.get("name")).strip()[:80]}
+                result["place"] = {"name": str(place.get("name")).strip()[:80], "sure": place.get("sure") is True}
                 story = str(place.get("story") or "").strip()[:120]
                 if story:
                     result["place"]["story"] = story
+            read = data.get("placeRead")
+            if isinstance(read, dict) and isinstance(read.get("area"), str) and read["area"].strip():
+                result["place"] = {**result.get("place", {}), "name": read["area"].strip()[:80], "sure": True}
             # The answer settled the player's area, which has no "Worth getting here" yet: its ticket.
             worth = self._worth_ticket(data.get("worth"))
             if worth:

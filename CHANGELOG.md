@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.6
+- The Quest Log keeps your current task in focus, even when you ask for an explanation too. See relevant item pictures when available, get warnings before risky choices and jump to matching video moments as you check off steps.
+
 ## 1.0.5
 - Follow one illustrated step at a time. Check off progress, ask about the current step and open Explore area for nearby finds. Item pictures now retry if Steam can’t load them.
 

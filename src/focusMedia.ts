@@ -3,7 +3,7 @@ import { focusItem } from './focusItem';
 type Spot = { x:number; y:number; label:string; fromArea?:boolean };
 type Source = {
   points?:Spot[]; donePoints?:number[]; drawn?:{alt:string;on:string}; drawnHidden?:boolean;
-  visual?:{kind:'video';title:string}|{kind:'picture';alt:string}|{kind:'link'}; visualHidden?:boolean;
+  visual?:{kind:'video';title:string;actionStarts?:Record<string,number>}|{kind:'picture';alt:string;actionItem?:string}|{kind:'link'}; visualHidden?:boolean;
 };
 // Reuse only media attached to the answer being followed. A match must name
 // the action's subject. Proximity, the game title and future steps don't count.
@@ -24,6 +24,6 @@ export function focusMedia(action:string, source:Source, shot?:string, single=fa
   if (!source.drawnHidden && source.drawn && ((single && source.drawn.on==='screen') || named(source.drawn.alt)))
     return {kind:'drawn' as const};
   if (!source.visualHidden && source.visual && source.visual.kind!=='link' &&
-      named(source.visual.kind==='picture'?source.visual.alt:source.visual.title)) return {kind:'visual' as const};
+      ((source.visual.kind==='video' && !!source.visual.actionStarts) || (source.visual.kind==='picture' && !!source.visual.actionItem) || named(source.visual.kind==='picture'?source.visual.alt:source.visual.title))) return {kind:'visual' as const};
   return null;
 }

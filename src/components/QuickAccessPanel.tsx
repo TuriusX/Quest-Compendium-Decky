@@ -28,6 +28,9 @@ import { guideContextFor } from "../guideHere";
 import { MissablesHere } from "./MissablesHere";
 import { setTab, toggleQuestLog, useBrowser } from "../browser";
 import { ONE_TAB } from "../oneTab";
+import {actionGear,actionContext,actionVisual,asksForAction} from "../questAction";
+import {useStepIcon} from "../useStepIcon";
+import {stepIcon} from "../api";
 import { focusedTurn, checkedSteps } from "../logFocus";
 import { AreaButton, focusCss } from "./QuestFocus";
 import { getLocale, aiLanguageName, setLocaleSetting, useT } from "../i18n";
@@ -430,6 +433,7 @@ export function QuickAccessPanel() {
         if (res.sourceLinks?.length) answerTurn.sourceLinks = res.sourceLinks;
         if (res.steps?.length) answerTurn.steps = res.steps;
         if (typeof res.nowGoal==="boolean") answerTurn.nowGoal=res.nowGoal;
+        if (answerTurn.steps?.some(s=>s.kind!=="warning") && asksForAction(res.heard || q)) answerTurn.nowGoal=true;
         if (res.combat) answerTurn.combat = true;
         if (res.place?.name) answerTurn.place = res.place.name;
         if (res.place?.story) answerTurn.story = storyPhrase(res.place.story);
@@ -483,7 +487,7 @@ export function QuickAccessPanel() {
         // A voice question's text is the stand-in "Voice message": the server takes the topic from the answer.
         // (One question tab: a spoken question's written-out words, so the video is picked for what was asked.)
         const said = opts.audio ? String(res.heard || "").trim() : "";
-        void visual({ game: visualGame, question: said || q, answer: fresh.text, ...(opts.audio && !said ? { shotOnly: true } : {}) })
+        void visual({ game: visualGame, question: said || q, answer: fresh.text, focus:actionContext(fresh.steps,res.place?.sure ? fresh.place : undefined,req.checkedSteps), ...(opts.audio && !said ? { shotOnly: true } : {}) })
           .then((r) => { if (r?.visual) setTurnVisual(vid, r.visual, r.ref); })
           .catch(() => {});
         // Drawn answers (owner, Nov 18 2026): the answer drawn on this question's screenshot, or an illustration, when
@@ -890,14 +894,20 @@ export function QuickAccessPanel() {
   const [areaOpen,setAreaOpen] = useState(false);
   useEffect(()=>setAreaOpen(false),[areaLog.at,chat.gameKey,logTurn?.turn.visualId,logTurn?.turn.at,tab]);
   const focusText = logTurn?.current ? logTurn.current.text+' '+(logTurn.current.detail||'') : '';
+  const currentStep=logTurn?.current ? logTurn.turn.steps?.[Number(logTurn.current.id)] : undefined;
+  const icon=useStepIcon(!!(qamVisible && tab==="log" && !areaOpen && game && !game.ask),
+    JSON.stringify([chat.gameKey,logTurn?.turn.visualId,logTurn?.current?.id]),game?.name||"",game?.appId||0,
+    currentStep?.pick,areaLog.facts?.worth?.gear,stepIcon);
+  const currentGear=actionGear(currentStep,areaLog.facts?.worth?.gear||[],icon?.card);
   const media = (()=>{
     if (!qamVisible || tab!=="log" || !logTurn?.current || areaOpen) return null;
     const {turn,index,current}=logTurn;
-    const picked=focusMedia(focusText,turn,isChecking(turn.checkId)?undefined:turn.shot,turn.steps?.filter(s=>s.kind!=="warning").length===1);
+    const currentVisual=actionVisual(turn.visual,turn.steps,Number(current.id));
+    const picked=focusMedia(focusText,{...turn,visual:currentVisual},isChecking(turn.checkId)?undefined:turn.shot,turn.steps?.filter(s=>s.kind!=="warning").length===1);
     const key=JSON.stringify([turn.visualId,turn.at,index,current.id]);
     if (picked?.kind==="spot") return <TargetShot key={key} Button={DialogButton} src={picked.shot} point={picked.point} alt={t("shot.alt")}/>;
     if (picked?.kind==="drawn" && turn.drawn) return <DeckDrawn key={key} drawn={turn.drawn} onWrong={()=>{if(getChat().history[index]?.drawn===turn.drawn) hideDrawn(index)}}/>;
-    if (picked?.kind==="visual" && turn.visual) return <DeckVisual key={key} compact={turn.visual.kind==="video"} visual={turn.visual}
+    if (picked?.kind==="visual" && currentVisual) return <DeckVisual key={key} compact={currentVisual.kind==="video"} visual={currentVisual}
       visualRef={turn.visualRef} onWrong={()=>{if(getChat().history[index]?.visual===turn.visual) hideVisual(index)}}/>;
     return null;
   })();
@@ -915,7 +925,9 @@ export function QuickAccessPanel() {
         </PanelSectionRow>
       )}
       {media && <PanelSectionRow>{media}</PanelSectionRow>}
-      {!media && game && !areaOpen && logTurn?.current && <DeckFacts key={areaLog.at+logTurn.current.id} scope={game.key} {...areaLog} focusStep={focusText}/>}
+      {!media && game && !areaOpen && logTurn?.current && <DeckFacts key={areaLog.at+logTurn.current.id} scope={game.key} {...areaLog} focusStep={focusText}
+        facts={{ok:true,key:areaLog.facts?.key||icon?.key,slug:areaLog.facts?.slug||"action",
+          worth:{gear:currentGear,people:[],quests:[],todo:[]}}}/>}
       {game && (areaLog.facts || areaLog.finding || (!game.ask && game.appId>0)) && <PanelSectionRow>
         <AreaButton Button={DialogButton} locale={getLocale()} open={areaOpen} place={lastPlace(game.name) || undefined} toggle={()=>setAreaOpen(!areaOpen)}/>
       </PanelSectionRow>}

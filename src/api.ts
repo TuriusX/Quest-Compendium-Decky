@@ -64,6 +64,7 @@ export interface ShotPoint {
 
 /** One quest-log takeaway from an answer: a step to take, a choice to make, or a warning. */
 export interface QuestStep {
+  pick?:import('./questAction').StepPick;
   kind: "step" | "choice" | "warning";
   text: string;
   /** The objective in a few words (newer answers); text is the longer wording, used when there's no label. */
@@ -86,8 +87,8 @@ export interface PluginState {
 /** Visual answers (owner, Nov 14 2026): one video (with 2-3 other videos) or picture for an answer (the server's /api/visual). */
 export type VideoChoice = { videoId: string; title: string; channel: string; seconds: number; start: number; thumb?: string; note?: string };
 export type DeckVisual =
-  | (VideoChoice & { kind: "video"; alts?: VideoChoice[] })
-  | { kind: "picture"; source: "ours" | "wiki"; url: string; alt: string; credit?: string; link?: string; map?: boolean; page?: WikiPage }
+  | (VideoChoice & { kind: "video"; actionStarts?:Record<string,number>; alts?: VideoChoice[] })
+  | { kind: "picture"; actionItem?:string; source: "ours" | "wiki"; url: string; alt: string; credit?: string; link?: string; map?: boolean; page?: WikiPage }
   /** A question about one named thing with no picture good enough: its wiki page alone. */
   | { kind: "link"; page: WikiPage };
 /** A wiki page shown as a link row under the answer (owner, Nov 14 2026). */
@@ -227,7 +228,7 @@ export interface AskResult {
   screenshotError?: string | null;
   notice?: string | null;
   /** Where the server thinks the player is, when it could tell. */
-  place?: { name: string; story?: string };
+  place?: { name: string; story?: string; sure?: boolean };
   worth?: WorthTicket;
   sourceLinks?: { url: string; title: string; site: string }[];
 }
@@ -295,7 +296,7 @@ export const checkMarkers = callable<
   [req: { crops: { image: string; label: string; where?: string; category?: string; guide?: boolean }[]; game?: string }],
   { ok: boolean; found?: { index: number; x: number; y: number }[]; checked?: number }
 >("check_markers");
-export const visual = callable<[req: { game: string; question: string; answer: string; shotOnly?: boolean }], { ok: boolean; visual: DeckVisual | null; ref?: string | null }>("visual");
+export const visual = callable<[req: { focus?:import('./questAction').ActionContext; game: string; question: string; answer: string; shotOnly?: boolean }], { ok: boolean; visual: DeckVisual | null; ref?: string | null }>("visual");
 /** "Where was I?" (session companion step 1): what the player was last doing in a game, kept by the backend. */
 export type DeckRecap = { title: string; place: string; lastAsked: string; steps: string[]; at: number };
 export const saveRecap = callable<[req: { gameKey: string; title: string; place: string; lastAsked: string; steps: string[] }], { ok: boolean }>("save_recap");
@@ -331,13 +332,14 @@ export const locate = callable<
 export interface WorthTicket { key: string; slug: string; name: string; status: string; ticket?: string }
 export interface WorthResult extends AreaFactsResult { log?: number; status?: string; key?: string; slug?: string; name?: string }
 export const itemPicture = callable<[hash:string], string>("item_picture");
+export const stepIcon = callable<[game:string,appId:number,item:string],{key?:string;card?:{rid:string;pic:string;page?:{url:string;title:string;site:string}}}>("step_icon");
 export const worthArea = callable<[game: string, place: string, lang: string, appId: number], WorthResult>("worth_area");
 export const worthFill = callable<[ticket: string, place: string], WorthResult>("worth_fill");
 /** An area's facts from the database for the quest log sections (roadmap item 30, step 2). */
 export interface AreaFactsResult {
   ok: boolean;
   worth?: {
-    gear: { aliases?: string[]; elsewhere?: boolean; id: string; name: string; kind?: string; rarity?: string; effect?: string; fit?: string; slot?: string; why?: string; where?: string; how?: string; missable?: boolean; lockout?: string; lost?: string; confirmed?: boolean; card?: { rid: string; page?: { url: string; title: string; site: string }; pic?: string } }[];
+    gear: { temporary?:boolean; aliases?: string[]; elsewhere?: boolean; id: string; name: string; kind?: string; rarity?: string; effect?: string; fit?: string; slot?: string; why?: string; where?: string; how?: string; missable?: boolean; lockout?: string; lost?: string; confirmed?: boolean; card?: { rid: string; page?: { url: string; title: string; site: string }; pic?: string } }[];
     quests: { id: string; name: string; giver?: string; reward?: string; confirmed?: boolean }[];
     people: { id: string; name: string; why?: string; where?: string; confirmed?: boolean }[];
     todo: { id: string; name: string; why?: string; confirmed?: boolean }[];
