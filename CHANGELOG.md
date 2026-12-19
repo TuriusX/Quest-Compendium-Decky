@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.8
+- Choose the game in a collection and tell Quest Compendium where you are if it can’t see your screen. Follow-ups wait for a completed answer, and a failed screenshot gives you another way to ask.
+
 ## 1.0.7
 - The Quest Log finds more verified item pictures and keeps them visible beside matching videos. Missing pictures retry once while the step is open.
 
