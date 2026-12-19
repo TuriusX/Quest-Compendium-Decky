@@ -1,4 +1,4 @@
-import { PickSymbol } from './PickSymbol';
+import { ItemPicture } from './ItemPicture';
 import { DialogButton, Focusable, PanelSectionRow } from "@decky/ui";
 import { useEffect, useState } from "react";
 import { worthArea, worthFill, WorthResult, WorthTicket } from "../api";
@@ -23,9 +23,9 @@ const OPEN_KEY = "qc-deck-facts-open";
 const readOpen = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(OPEN_KEY) || "{}") || {}; } catch { return {}; } };
 const SHOW = 10;
 
-export function useDeckFacts(game: string, place: string | null, active: boolean) {
+export function useDeckFacts(game: string, place: string | null, active: boolean, appId=0) {
   const lang = getLocale();
-  const at = JSON.stringify([game, place, lang, active]);
+  const at = JSON.stringify([game, place, lang, active, appId]);
   const [state, setState] = useState<{ at: string; facts: WorthResult | null; finding: boolean }>({ at, facts: null, finding: false });
   useEffect(() => {
     setState({ at, facts: null, finding: false });
@@ -39,7 +39,7 @@ export function useDeckFacts(game: string, place: string | null, active: boolean
       const id = ++request;
       const fill = english && w?.status === "missing" && w.ticket;
       if (fill) setState(prev => ({ ...prev, finding: true }));
-      const r = await (fill ? worthFill(fill, place) : worthArea(game, place, lang || "en")).catch(() => null);
+      const r = await (fill ? worthFill(fill, place) : worthArea(game, place, lang || "en", appId)).catch(() => null);
       if (!alive || id !== request) return;
       const valid = r?.ok && r.key && r.slug && (english || r.log === 1);
       const facts = valid && (r.worth || r.achievements?.length) ? r : null;
@@ -53,16 +53,17 @@ export function useDeckFacts(game: string, place: string | null, active: boolean
       if (w) void run(w);
     });
     return () => { alive = false; clearTimeout(timer); off(); };
-  }, [at, game, place, active, lang]);
+  }, [at, game, place, active, lang, appId]);
   return state.at === at ? state : { at, facts: null, finding: false };
 }
 
-export function DeckFacts({ scope, facts, finding }: ReturnType<typeof useDeckFacts> & { scope: string }) {
+import { focusItem } from "../focusItem";
+export function DeckFacts({ scope, facts, finding, focusStep }: ReturnType<typeof useDeckFacts> & { scope: string; focusStep?:string }) {
   const t = useT();
   const key = facts?.key || "", slug = facts?.slug || "";
   const words = pickText(getLocale());
   const { marks, mark } = useLogMarks(scope, key, slug);
-  const [broken, setBroken] = useState<Set<string>>(new Set());
+
   const [open, setOpen] = useState<Record<string, boolean>>(readOpen);
   const [all, setAll] = useState<Record<string, boolean>>({});
   const [, setTick] = useState(0);
@@ -76,6 +77,7 @@ export function DeckFacts({ scope, facts, finding }: ReturnType<typeof useDeckFa
   // so items ticked before stay off too).
   const allGear = w?.gear || [];
   const achs = facts?.achievements || [];
+  if (focusStep && !facts) return null;
   if (finding && !facts) {
     return (
       <PanelSectionRow>
@@ -113,12 +115,10 @@ export function DeckFacts({ scope, facts, finding }: ReturnType<typeof useDeckFa
     const pinned = itemMark(g, marks) === "pin";
     const open = openItem === g.id;
     return (
-      <div key={g.id} className="qc-facts-item">
-      <DialogButton className="qc-facts-row" onClick={() => setOpenItem(open ? null : g.id)}>
+      <div key={g.id} className={focusStep?"qc-facts-item qc-spotlight":"qc-facts-item"}>
+      <DialogButton className="qc-facts-row" aria-expanded={open} onClick={() => setOpenItem(open ? null : g.id)}>
         <span className="qc-good-icon">
-          {g.card?.pic && !broken.has(g.id)
-            ? <img src={g.card.pic} alt="" onError={() => setBroken(prev => new Set(prev).add(g.id))} />
-            : <PickSymbol name={g.name} />}
+          <ItemPicture key={g.card?.pic} src={g.card?.pic} name={g.name}/>
         </span>
         <span className="qc-facts-txt">
           <span className="qc-facts-line">
@@ -127,13 +127,13 @@ export function DeckFacts({ scope, facts, finding }: ReturnType<typeof useDeckFa
             {(g.missable || g.lost) && <span className="qc-facts-miss">{t("logfacts.missable")}</span>}
           </span>
           {!open && (g.effect || g.why) && <span className="qc-good-summary">{g.effect || g.why}</span>}
-          {!open && (g.where || !g.why && !g.effect && g.how) && <span className="qc-good-summary qc-good-location">{g.where || g.how}</span>}
+          {!open && !focusStep && (g.where || !g.why && !g.effect && g.how) && <span className="qc-good-summary qc-good-location">{g.where || g.how}</span>}
           {(g.lost || g.lockout) && <span className="qc-facts-warn">{g.lost ? t("logfacts.goneAt", { when: g.lost }) : g.lockout}</span>}
         </span>
       </DialogButton>
       {open && (
         <div className="qc-card">
-          {g.card?.pic && !broken.has(g.id) && <img className="qc-card-pic" src={g.card.pic} alt={g.name} />}
+          <ItemPicture key={g.card?.pic} src={g.card?.pic} name={g.name} large/>
           {(g.effect || g.why) && <span className="qc-facts-sub">{g.effect || g.why}</span>}
           {g.fit && (g.effect || !g.why?.includes(g.fit)) && <span className="qc-facts-sub"><b>{words.fit}</b> · {g.fit}</span>}
           {g.where && <span className="qc-facts-sub"><b>{t("card.where")}</b> {g.where}</span>}
@@ -161,6 +161,10 @@ export function DeckFacts({ scope, facts, finding }: ReturnType<typeof useDeckFa
         <DialogButton key={g.id} className="qc-facts-row" onClick={() => mark(g.id, undefined, g.aliases)}>{words.restore} · {g.name}</DialogButton>)}
     </>
   );
+  if (focusStep) {
+    const match=focusItem(focusStep,[...featured,...extra]);
+    return match ? <PanelSectionRow><Focusable className="qc-facts" flow-children="vertical">{row(match)}</Focusable></PanelSectionRow> : null;
+  }
   const ach = [...achs].sort((x, y) => Number(!!y.lost) - Number(!!x.lost) || Number(!!y.missable) - Number(!!x.missable));
 
   return (

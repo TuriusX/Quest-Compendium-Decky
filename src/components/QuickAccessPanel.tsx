@@ -28,7 +28,9 @@ import { guideContextFor } from "../guideHere";
 import { MissablesHere } from "./MissablesHere";
 import { setTab, toggleQuestLog, useBrowser } from "../browser";
 import { ONE_TAB } from "../oneTab";
-import { aiLanguageName, setLocaleSetting, useT } from "../i18n";
+import { focusedTurn, checkedSteps } from "../logFocus";
+import { AreaButton, focusCss } from "./QuestFocus";
+import { getLocale, aiLanguageName, setLocaleSetting, useT } from "../i18n";
 import { ANSWER_ROUTE, openPage, SETTINGS_ROUTE } from "../routes";
 import { dropBefore, forgetConversation, getChat, hideDrawn, hideVisual, keepRecentShots, lastAnswerTurn, lastMarkedAnswer, lastQuestion, mergeQuota, resetConversation, setChat, setTurnDrawn, setTurnVisual, startedOverAt, switchConversation, useChat } from "../store";
 import { DeckVisual } from "./DeckVisual";
@@ -36,7 +38,9 @@ import { DeckDrawn } from "./DeckDrawn";
 import { agoText, recapFrom, recapShowing, RECAP_GAP_MS, setRecapShowing } from "../recap";
 import { ThemeStyle } from "../theme";
 import { AnswerBlocks } from "./AnswerBlocks";
-import { checkAnswerMarkers } from "../markerCheck";
+import { TargetShot } from "./TargetShot";
+import { focusMedia } from "../focusMedia";
+import { checkAnswerMarkers, isChecking } from "../markerCheck";
 import { ReportedNote } from "./ReportAnswer";
 import { VoteButtons } from "./VoteButtons";
 import { BrowserTab } from "./BrowserTab";
@@ -357,19 +361,9 @@ export function QuickAccessPanel() {
     const running = currentGame() ?? game;
     // Only the game's name and Steam app go with a question (none while "Which game is this?" is unanswered).
     const liveGame = running && !running.ask ? { name: running.name, appId: running.appId } : null;
-    // The quest log's objective (the latest answer with steps; its steps not removed), sent so the answer can say which
-    // the question reports done or the screenshot shows finished (as the desktop app does).
-    const objNow = (() => {
-      const h = getChat().history;
-      for (let i = h.length - 1; i >= 0; i--) {
-        const x = h[i];
-        if (x.role !== "assistant" || !x.steps?.length) continue;
-        const done = new Set(x.doneSteps ?? []);
-        const steps = x.steps.map((s, j) => ({ i: j, text: String(s.label || s.text || "").slice(0, 140) })).filter((s) => !done.has(s.i) && s.text);
-        return steps.length ? { index: i, title: x.title || "", steps } : null;
-      }
-      return null;
-    })();
+    const history = getChat().history;
+    const sameContext = !running || running.key === askedIn;
+    const objNow = sameContext ? focusedTurn(history) : null;
     const req: AskRequest = {
       question: q,
       mode: ps.settings.mode,
@@ -385,7 +379,8 @@ export function QuickAccessPanel() {
       timeZone: deviceTimeZone(),
       ...(opts.quick ? { quick: opts.quick } : {}),
       ...(opts.audio ? { audio: opts.audio } : {}),
-      ...(objNow ? { objective: { title: objNow.title, steps: objNow.steps } } : {}),
+      ...(objNow?.objective ? {objective:objNow.objective} : {}),
+      ...(sameContext ? {checkedSteps:checkedSteps(history)} : {}),
       ...(opts.noChat ? { noChat: true } : {}),
     };
     setWorking({ shot: !!req.includeScreenshot, model: nextKind });
@@ -434,6 +429,7 @@ export function QuickAccessPanel() {
         if (res.title) answerTurn.title = res.title;
         if (res.sourceLinks?.length) answerTurn.sourceLinks = res.sourceLinks;
         if (res.steps?.length) answerTurn.steps = res.steps;
+        if (typeof res.nowGoal==="boolean") answerTurn.nowGoal=res.nowGoal;
         if (res.combat) answerTurn.combat = true;
         if (res.place?.name) answerTurn.place = res.place.name;
         if (res.place?.story) answerTurn.story = storyPhrase(res.place.story);
@@ -446,7 +442,7 @@ export function QuickAccessPanel() {
         // (Only in the conversation it was asked in: B4.)
         const sameGame = getChat().gameKey === askedIn;
         const ot = objNow && sameGame ? before[objNow.index] : undefined;
-        if (objNow && ot && ot.role === "assistant") {
+        if (objNow?.objective && ot && ot.role === "assistant" && ot.steps===objNow.turn.steps && ot.doneSteps===objNow.turn.doneSteps) {
           const done = new Set([...(ot.doneSteps ?? []), ...(res.objectiveDone ?? [])]);
           const looks = (res.objectiveLooksDone ?? []).filter((i) => !done.has(i) && !!ot.steps?.[i]);
           before[objNow.index] = { ...ot, doneSteps: [...done].sort((a, b) => a - b), looksDone: looks.length ? Math.min(...looks) : undefined };
@@ -522,13 +518,7 @@ export function QuickAccessPanel() {
   const subParts = (game ? [last?.turn.place || t("card.askScreen"), last?.turn.place ? last?.turn.story : null, collected] : [t("card.askAnything"), collected])
     .filter((s): s is string => !!s);
   // The quest log (opened with the Q): the latest answer that has one.
-  const logTurn = (() => {
-    for (let i = chat.history.length - 1; i >= 0; i--) {
-      const h = chat.history[i];
-      if (h.role === "assistant" && !h.collapsed && (h.steps?.length || h.title)) return { turn: h, index: i };
-    }
-    return null;
-  })();
+  const logTurn = focusedTurn(chat.history);
   // Next turn (a fight): a fresh screenshot and a short question for whoever acts now; its answer replaces the plan.
   const canNextTurn = !!ps?.tools.gamescopectl && !!game;
   const nextTurn = () => submit(t("log.nextTurnQ"), { shot: true });
@@ -896,28 +886,50 @@ export function QuickAccessPanel() {
 
   // ---- The quest log ----
   // One subscription for the entire panel. Changing tabs never spends another ticket.
-  const areaLog = useDeckFacts(game?.name || "", game ? lastPlace(game.name) : null, !!(qamVisible && game && !game.ask));
+  const areaLog = useDeckFacts(game?.name || "", game ? lastPlace(game.name) : null, !!(qamVisible && game && !game.ask), game?.appId || 0);
+  const [areaOpen,setAreaOpen] = useState(false);
+  useEffect(()=>setAreaOpen(false),[areaLog.at,chat.gameKey,logTurn?.turn.visualId,logTurn?.turn.at,tab]);
+  const focusText = logTurn?.current ? logTurn.current.text+' '+(logTurn.current.detail||'') : '';
+  const media = (()=>{
+    if (!qamVisible || tab!=="log" || !logTurn?.current || areaOpen) return null;
+    const {turn,index,current}=logTurn;
+    const picked=focusMedia(focusText,turn,isChecking(turn.checkId)?undefined:turn.shot,turn.steps?.filter(s=>s.kind!=="warning").length===1);
+    const key=JSON.stringify([turn.visualId,turn.at,index,current.id]);
+    if (picked?.kind==="spot") return <TargetShot key={key} Button={DialogButton} src={picked.shot} point={picked.point} alt={t("shot.alt")}/>;
+    if (picked?.kind==="drawn" && turn.drawn) return <DeckDrawn key={key} drawn={turn.drawn} onWrong={()=>{if(getChat().history[index]?.drawn===turn.drawn) hideDrawn(index)}}/>;
+    if (picked?.kind==="visual" && turn.visual) return <DeckVisual key={key} compact={turn.visual.kind==="video"} visual={turn.visual}
+      visualRef={turn.visualRef} onWrong={()=>{if(getChat().history[index]?.visual===turn.visual) hideVisual(index)}}/>;
+    return null;
+  })();
   const logTab = (
     <PanelSection>
+      <style>{focusCss}</style>
       {logTurn ? (
         <PanelSectionRow>
-          <QuestLog compact key={`${chat.gameKey}:${logTurn.turn.visualId || logTurn.index}`} turn={logTurn.turn} turnIndex={logTurn.index} onNextTurn={canNextTurn ? nextTurn : undefined} nextTurnDisabled={chat.busy || !ps} />
+          <QuestLog people={areaLog.facts?.worth?.people} ask={initial=>openTyping({initial,title:t("ask.typeTitle"),label:t("ask.followup"),sendLabel:t("ask.button"),
+            onSend:text=>{setTab("companion");void submit(text);}})} key={`${chat.gameKey}:${logTurn.turn.visualId || logTurn.index}`} turn={logTurn.turn} turnIndex={logTurn.index} onNextTurn={canNextTurn ? nextTurn : undefined} nextTurnDisabled={chat.busy || !ps} />
         </PanelSectionRow>
       ) : (
         <PanelSectionRow>
           <div className="qc-empty">{t("log.empty")}</div>
         </PanelSectionRow>
       )}
-      {game && <DeckFacts key={areaLog.at} scope={game.key} {...areaLog} />}
-      <PanelSectionRow>
-        <DialogButton className="qc-sug" disabled={chat.busy || !ps} onClick={() => { setTab("companion"); void askQuick("next" as QuickId); }}>
+      {media && <PanelSectionRow>{media}</PanelSectionRow>}
+      {!media && game && !areaOpen && logTurn?.current && <DeckFacts key={areaLog.at+logTurn.current.id} scope={game.key} {...areaLog} focusStep={focusText}/>}
+      {game && (areaLog.facts || areaLog.finding || (!game.ask && game.appId>0)) && <PanelSectionRow>
+        <AreaButton Button={DialogButton} locale={getLocale()} open={areaOpen} place={lastPlace(game.name) || undefined} toggle={()=>setAreaOpen(!areaOpen)}/>
+      </PanelSectionRow>}
+      {game && areaOpen && <DeckFacts key={areaLog.at} scope={game.key} {...areaLog} />}
+      {!logTurn?.current && <PanelSectionRow>
+        <DialogButton className="qc-sug" disabled={chat.busy || !ps} onClick={() => openTyping({initial:t(quickLabelKey("next")),title:t("ask.typeTitle"),label:t("ask.followup"),sendLabel:t("ask.button"),
+          onSend:text=>{setTab("companion");void submit(text);}})}>
           <FaRegCommentDots className="qc-sug-icon" aria-hidden="true" />
           <span className="qc-sug-text">{t(quickLabelKey("next" as QuickId))}</span>
           <FaChevronRight className="qc-sug-go" aria-hidden="true" />
         </DialogButton>
-      </PanelSectionRow>
+      </PanelSectionRow>}
       {/* Achievement help for any Steam game (owner, Dec 2 2026): the list, what's unlocked here, how to get each. */}
-      {game && !game.ask && game.appId > 0 && (
+      {areaOpen && game && !game.ask && game.appId > 0 && (
         <DeckAchievements appId={game.appId} game={game.name} onAsk={(text) => { setTab("companion"); void submit(text); }} />
       )}
     </PanelSection>
@@ -1047,7 +1059,7 @@ export function QuickAccessPanel() {
                   <div className="qc-recap-head">{t("recap.question")}{agoText(Date.now() - recap.recap.at, t) ? ` · ${t("recap.lastPlayed", { when: agoText(Date.now() - recap.recap.at, t) })}` : ""}</div>
                   {recap.recap.place && <div className="qc-recap-place">{recap.recap.place}</div>}
                   {recap.recap.title && <div className="qc-recap-title">{recap.recap.title}</div>}
-                  {recap.recap.steps.map((s, i) => <div key={i} className="qc-recap-step"><span>{i + 1}</span>{s}</div>)}
+
                   {recap.recap.lastAsked && <div className="qc-recap-asked">{t("recap.lastAsked", { q: recap.recap.lastAsked })}</div>}
                   <DialogButton className="qc-mini-btn" style={{ marginTop: 6 }} onClick={closeRecap}>{t("recap.gotIt")}</DialogButton>
                 </Focusable>
@@ -1070,7 +1082,7 @@ export function QuickAccessPanel() {
           {(!!areaLog.facts?.worth || !!logTurn) && (
             <PanelSectionRow>
               <DialogButton className="qc-sug" onClick={() => setTab("log")}>
-                <span className="qc-sug-text">{t(areaLog.facts?.worth ? "logfacts.worth" : "tab.log")}</span>
+                <span className="qc-sug-text">{t("tab.log")}</span>
                 <FaChevronRight className="qc-sug-go" aria-hidden="true" />
               </DialogButton>
             </PanelSectionRow>

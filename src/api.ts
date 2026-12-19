@@ -124,6 +124,7 @@ export interface Turn {
   steps?: QuestStep[];
   /** Answers only: indexes of the steps the player has ticked off. */
   doneSteps?: number[];
+  nowGoal?: boolean;
   /** Answers only: a step a later screenshot showed finished (Nov 20 2026): offered on the log, Move on / Not yet. */
   looksDone?: number;
   /** Answers only: the screenshot showed a fight (the steps are the battle plan, markers rank the targets). */
@@ -182,6 +183,7 @@ export interface AskRequest {
   /** Hold to talk: the recorded question (stopRecording), a data URL. */
   audio?: string;
   /** The quest log's objective: the latest answer's steps not removed, by index (the answer can say which are done). */
+  checkedSteps?: string[];
   objective?: { title: string; steps: { i: number; text: string }[] };
   /** "Answer in full" on a quick reply (one question tab): a real answer, never the quick reply again. */
   noChat?: boolean;
@@ -194,6 +196,7 @@ export interface AskResult {
   /** A spoken question as the server wrote it out. */
   heard?: string;
   /** Steps of the objective the question said are done (moved off), or the screenshot shows finished (offered). */
+  nowGoal?: boolean;
   objectiveDone?: number[];
   objectiveLooksDone?: number[];
   error?: string;
@@ -327,7 +330,8 @@ export const locate = callable<
 /** "Worth getting here" on demand (owner, Nov 15 2026): an area's status, with a one-time ticket to fill it. */
 export interface WorthTicket { key: string; slug: string; name: string; status: string; ticket?: string }
 export interface WorthResult extends AreaFactsResult { log?: number; status?: string; key?: string; slug?: string; name?: string }
-export const worthArea = callable<[game: string, place: string, lang: string], WorthResult>("worth_area");
+export const itemPicture = callable<[hash:string], string>("item_picture");
+export const worthArea = callable<[game: string, place: string, lang: string, appId: number], WorthResult>("worth_area");
 export const worthFill = callable<[ticket: string, place: string], WorthResult>("worth_fill");
 /** An area's facts from the database for the quest log sections (roadmap item 30, step 2). */
 export interface AreaFactsResult {

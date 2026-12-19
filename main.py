@@ -2086,9 +2086,31 @@ class Plugin:
         return {"ok": True, "status": str(data.get("status") or ""), "key": str(data.get("key") or ""), "slug": str(data.get("slug") or ""),
                 "log": data.get("log"), "name": str(data.get("name") or ""), "worth": worth, "achievements": data.get("achievements")}
 
-    async def worth_area(self, game: str, place: str, lang: str = "en") -> Dict[str, Any]:
+    async def item_picture(self, image_id: str) -> str:
+        """Retry a missing public item thumbnail via the plugin. No player data or credentials."""
+        if not isinstance(image_id, str) or not re.fullmatch(r"[a-f0-9]{24,40}", image_id):
+            return ""
+        limit = 384 * 1024
+        try:
+            connector = aiohttp.TCPConnector(ssl=self._ssl)
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=6), connector=connector) as session:
+                async with session.get(f"{self._api_base()}/api/wiki-pic/{image_id}", allow_redirects=False) as resp:
+                    if resp.status != 200 or resp.content_type not in ("image/jpeg", "image/png", "image/webp", "image/avif"):
+                        return ""
+                    image = bytearray()
+                    async for chunk in resp.content.iter_chunked(16384):
+                        if len(image) + len(chunk) > limit:
+                            return ""
+                        image.extend(chunk)
+                    return f"data:{resp.content_type};base64," + base64.b64encode(image).decode("ascii") if image else ""
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError):
+            return ""
+
+    async def worth_area(self, game: str, place: str, lang: str = "en", app_id: int = 0) -> Dict[str, Any]:
         """"Worth getting here" for a place, any game, guide or not (the server's GET /api/worth)."""
         q = urlencode({"game": str(game or "")[:120], "place": str(place or "")[:120], "log": "1", "lang": str(lang or "en")[:8]})
+        if type(app_id) is int and 0 < app_id <= 0x7fffffff:
+            q += "&appId=" + str(app_id)
         status, data = await self._guide_http(f"/api/worth?{q}")
         if status != 200:
             return {"ok": False}
@@ -2271,6 +2293,11 @@ class Plugin:
             payload["quick"] = req["quick"]
         # The quest log's objective (the latest answer's steps not removed, with their indexes), so the answer can say
         # which the question reports done, or the screenshot shows finished (as the desktop app sends it).
+        checked = req.get("checkedSteps")
+        if isinstance(checked, list):
+            done = ["Step: " + " ".join(s.split())[:120] for s in checked[:6] if isinstance(s, str) and s.strip()]
+            if done:
+                payload["done"] = done
         obj = req.get("objective")
         if isinstance(obj, dict) and isinstance(obj.get("steps"), list):
             steps = [
@@ -2360,6 +2387,8 @@ class Plugin:
             if title:
                 result["title"] = title
             # The quest log's steps; in a fight they're the battle plan.
+            if isinstance(data.get("nowGoal"), bool):
+                result["nowGoal"] = data["nowGoal"]
             steps = _steps_from(data)
             if steps:
                 result["steps"] = steps

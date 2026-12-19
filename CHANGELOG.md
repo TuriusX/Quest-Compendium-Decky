@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.5
+- Follow one illustrated step at a time. Check off progress, ask about the current step and open Explore area for nearby finds. Item pictures now retry if Steam can’t load them.
+
 ## 1.0.4
 - Choose Immersive in Ask, see one objective at a time and expand the rest. Nearby equipment shows effects and build advice when available. Answers are easier to read and navigate with a controller.
 

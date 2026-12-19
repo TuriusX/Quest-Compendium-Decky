@@ -31,7 +31,7 @@ async def chat(req):
     await resp.prepare(req)
     lines = [{"t": "step", "text": "Checking Barcus's path"}, {"t": "searching"}, {"t": "step", "text": "Tracking Barcus's travels"},
              {"t": "text", "add": "He's in "}, {"t": "text", "add": "Westcliff."},
-             {"t": "done", "status": 200, "text": "He's in Westcliff.", "modelUsed": "Pro", "answeredWith": "pro", "title": "Find Barcus",
+             {"t": "done", "status": 200, "text": "He's in Westcliff.", "modelUsed": "Pro", "answeredWith": "pro", "title": "Find Barcus", "nowGoal": True,
               "steps": [{"kind": "step", "text": "Go to Westcliff"}]}]
     for l in lines:
         await resp.write((json.dumps(l) + "\n").encode())
@@ -50,8 +50,11 @@ async def run():
     p.state["settings"]["api_base"] = f"http://127.0.0.1:{PORT}"
 
     decky.emitted.clear()
-    r = await p.ask({"question": "Where is Barcus?", "game": {"name": "Fable"}, "language": "English", "answerModel": "pro"})
+    r = await p.ask({"question": "Where is Barcus?", "game": {"name": "Fable"}, "language": "English", "answerModel": "pro", "checkedSteps": ["  Buy a  Memory Stone", "", None],
+                    "objective": {"title":"Spell slots", "steps":[{"i": 2, "text":"Check spell slots"}]}})
     b = seen.get("chat", {})
+    check("only checked tasks go to done and the active step keeps its original index",
+          b.get("done") == ["Step: Buy a Memory Stone"] and b["objective"]["steps"] == [{"i":2,"text":"Check spell slots"}] and r.get("nowGoal") is True)
     check("the question goes streamed", b.get("stream") is True and b.get("question") == "Where is Barcus?" and b.get("activeGame", {}).get("name") == "Fable", b)
     ev = [e[1] for e in decky.emitted if e[0] == "qc_ask_step"]
     check("what it's doing reaches the panel, in order", ev == [{"text": "Checking Barcus's path"}, {"searching": True}, {"text": "Tracking Barcus's travels"}], ev)

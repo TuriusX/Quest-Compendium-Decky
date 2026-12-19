@@ -1,4 +1,8 @@
 // Run: npx tsx tests/running.test.ts
+import { stepBrief, splitCue, meetingPoint, questScene, separateTitle } from "../src/questBrief";
+import { checkedSteps, focusedTurn, taskRows } from "../src/logFocus";
+import { focusMedia } from "../src/focusMedia";
+import type { Turn } from "../src/api";
 import assert from "node:assert/strict";
 import { cleanShortcutName, followGame, gameFromFileName, runningFrom, streamingService, swapConversation } from "../src/running";
 
@@ -7,6 +11,55 @@ function test(name: string, fn: () => void) {
   try { fn(); passed++; console.log("PASS  " + name); }
   catch (e: any) { console.log("FAIL  " + name + "   -> " + String(e.message).split("\n")[0]); process.exitCode = 1; }
 }
+
+test("Quest Log and Ask share a single action, with reversible progress and no warning checks",()=>{
+  const a: Turn={role:"assistant",text:"A",place:"The Hollow",steps:[
+    {kind:"step",text:"Meet Arron"},{kind:"warning",text:"Careful"},{kind:"step",text:"Buy Ring of Flinging"}]};
+  const b: Turn={...a,doneSteps:[0,1]};
+  assert.equal(taskRows(b).length,2);
+  assert.deepEqual(checkedSteps([b]),["Meet Arron"]);
+  assert.equal(focusedTurn([b])?.objective?.steps[0].i,2);
+  assert.equal(focusedTurn([a])?.objective?.steps.length,1);
+  assert.equal(focusedTurn([b,{...a,steps:[],place:"Grymforge"}]),null);
+  assert.equal(focusedTurn([b,{...a,nowGoal:false}])?.turn,b);
+  assert.equal(focusedTurn([{...a,doneSteps:[0,2]}])?.objective,undefined);
+  assert.deepEqual(checkedSteps([a]),[]);
+  assert.equal(focusMedia("Meet Arron",{points:[{x:0.1,y:0.1,label:"Arron"}]},"shot")?.kind,"spot");
+});
+
+test("Quest Log shows only an extra detail grounded in this step and the original answer",()=>{
+  const s={kind:"step",label:"Buy a Memory Stone",text:"Buy a Memory Stone from the Twin Maiden Husks",detail:"It adds a spell slot automatically."};
+  const later={kind:"step",text:"Memorize another spell"};
+  const answer="Buy the **Memory Stone**. It adds a **spell slot** automatically. Memorize another spell.";
+  assert.equal(stepBrief(s,answer,[s,later]).quote,s.detail);
+  assert.equal(stepBrief(s,answer,[s,later]).action,s.text);
+  assert.equal(stepBrief({...s,detail:"It costs 500 runes."},answer,[]).quote,undefined);
+  assert.equal(stepBrief({...s,detail:"It adds a spell slot automatically. Memorize another spell."},answer,[later]).quote,undefined);
+  assert.equal(stepBrief({...s,detail:s.text},s.text,[]).quote,undefined);
+  assert.equal(stepBrief({...s,detail:"attack now."},"Do not attack now.",[]).quote,undefined);
+  assert.equal(separateTitle("Buy a Memory Stone",s.label),"");
+  assert.equal(separateTitle("Get another spell slot",s.label),"Get another spell slot");
+  assert.equal(questScene(s),"trade");
+  assert.equal(questScene({text:"購入する"}),"trade");
+  assert.equal(questScene({...s,...stepBrief(s,answer,[],true)}),"battle");
+  assert.equal(questScene({...s,choice:true}),"choice");
+  assert.equal(questScene(),"camp");
+  assert.deepEqual(splitCue("Twin Maiden Husks · Roundtable Hold · 3,000 runes"),{line:"Twin Maiden Husks · Roundtable Hold",price:"3,000 runes"});
+  assert.equal(splitCue("Grove · X 120 Y 210").price,undefined);
+  assert.equal(splitCue("Shop · 5,000 Gold").price,"5,000 Gold");
+});
+
+test("only the current named person gets a location, and only from a checked and unambiguous entry",()=>{
+  const person={name:"Zorru",confirmed:true,where:"Makeshift prison path"};
+  const s={text:"Speak to Zorru"};
+  assert.equal(meetingPoint(s,[person]),person.where);
+  assert.equal(meetingPoint({...s,sub:person.where},[person]),undefined);
+  assert.equal(meetingPoint({...s,battle:true},[person]),undefined);
+  assert.equal(meetingPoint({text:"Talk to Zorrus"},[person]),undefined);
+  assert.equal(meetingPoint(s,[{...person,confirmed:false}]),undefined);
+  assert.equal(meetingPoint(s,[person,{...person,where:"Cave"}]),undefined);
+  assert.equal(meetingPoint({text:"Go to the beach",detail:"Ask Zorru another time"},[person]),undefined);
+});
 
 const steamGame = { name: "ELDEN RING", appId: 1245620, shortcut: false };
 const shortcut = (name: string) => ({ name, appId: 3123456789, shortcut: true });

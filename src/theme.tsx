@@ -575,6 +575,10 @@ const CSS = `
 .qc-asked { font-size: 16px; line-height: 1.35; color: #f8f5ff; font-weight: 650; overflow-wrap: anywhere; }
 .qc-asked b { display: block; font-size: 11px; color: #c4a6ff; }
 .qc-pts { background: #211f30; border: 1px solid #c6b7ef38; padding: 7px; border-radius: 12px; box-sizing: border-box; }
+.qc-pts.qc-focus-log { background:none; border:0; padding:0; }
+.qc-spotlight .qc-good-icon { width:68px; height:68px; flex:0 0 68px; }
+.qc-spotlight .qc-good-icon img { width:64px; height:64px; }
+.qc-spotlight .qc-good-summary { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
 .qc-pts .qc-log-sec { display: flex; align-items: center; gap: 7px; padding: 5px; }
 .qc-count { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .qc-progress { display: flex; gap: 3px; flex: 0 0 45px; }

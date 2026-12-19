@@ -72,7 +72,12 @@ async def site_file(req):
 async def server_area(req):
     return web.json_response({"key": req.match_info["key"], "slug": req.match_info["slug"], "name": "From the server"})
 
+async def icon(req):
+    return web.Response(body=b"picture", content_type="image/webp")
+
 async def log_items(req):
+    if req.query.get("appId") != "1086940":
+        return web.Response(status=400)
     if req.query.get("log") != "1" or req.query.get("lang") != "es" or req.query.get("place") != "La Arboleda":
         return web.json_response({"error": "missing log parameters"}, status=400)
     return web.json_response({"key": "sample", "slug": "grove", "log": 1, "status": "empty",
@@ -81,6 +86,7 @@ async def log_items(req):
 async def run():
     app = web.Application()
     app.router.add_get("/api/worth", log_items)
+    app.router.add_get("/api/wiki-pic/{hash}",icon)
     app.router.add_get("/guides/index.json", index)
     for pattern in ("/guides/{key}/guide.json", "/{lang}/guides/{key}/guide.json", "/guides/{key}/{slug}/page.json", "/{lang}/guides/{key}/{slug}/page.json"):
         app.router.add_get(pattern, site_file)
@@ -98,7 +104,10 @@ async def run():
     p.state["settings"]["api_base"] = base
     p.guide_index_url = f"{base}/guides/index.json"
 
-    log = await p.worth_area("sample", "La Arboleda", "es")
+    for size in (24,32):
+        check("public item icon retry " + str(size), await p.item_picture("a"*size) == "data:image/webp;base64,cGljdHVyZQ==")
+    check("only an item identifier is accepted", await p.item_picture("other") == "")
+    log = await p.worth_area("sample", "La Arboleda", "es", 1086940)
     check("guide-only gear keeps its picture even when the ranked list was empty",
           log.get("log") == 1 and log["status"] == "empty" and
           log["worth"]["gear"][0]["card"]["pic"] == base + "/api/wiki-pic/sample", log)
