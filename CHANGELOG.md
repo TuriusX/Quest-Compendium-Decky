@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.7
+- The Quest Log finds more verified item pictures and keeps them visible beside matching videos. Missing pictures retry once while the step is open.
+
 ## 1.0.6
 - The Quest Log keeps your current task in focus, even when you ask for an explanation too. See relevant item pictures when available, get warnings before risky choices and jump to matching video moments as you check off steps.
 
