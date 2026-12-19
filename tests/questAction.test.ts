@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { checkedSteps,focusedTurn } from '../src/logFocus';
 import type { Turn } from '../src/api';
-import { actionContext, actionGear, actionVisual, asksForAction, beforeChoice } from '../src/questAction';
+import { actionContext, actionGear, actionVisual, besideVideo, asksForAction, beforeChoice } from '../src/questAction';
 const tasks=[
   {kind:'step',text:'Pick up the Check-in Key',pick:{name:'Check-in Key',kind:'progression' as const}},
   {kind:'warning',text:'Watch the charging enemy'},
@@ -50,3 +50,8 @@ turn.doneSteps=[];
 assert.equal(focusedTurn([turn])?.current?.id,'0');
 assert.deepEqual(checkedSteps([turn]),[]);
 console.log('PASS  game actions, per-step cards, watched chapters and undo');
+
+assert.equal(besideVideo(tasks[2],[real]),true);
+assert.equal(besideVideo(tasks[0],[real]),false);
+assert.equal(besideVideo(tasks[2],[{...real,card:{...real.card,picHidden:true}}]),false);
+assert.equal(besideVideo(tasks[2],earlier),false);

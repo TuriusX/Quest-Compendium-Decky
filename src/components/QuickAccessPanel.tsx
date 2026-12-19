@@ -28,7 +28,7 @@ import { guideContextFor } from "../guideHere";
 import { MissablesHere } from "./MissablesHere";
 import { setTab, toggleQuestLog, useBrowser } from "../browser";
 import { ONE_TAB } from "../oneTab";
-import {actionGear,actionContext,actionVisual,asksForAction} from "../questAction";
+import {actionGear,besideVideo,actionContext,actionVisual,asksForAction} from "../questAction";
 import {useStepIcon} from "../useStepIcon";
 import {stepIcon} from "../api";
 import { focusedTurn, checkedSteps } from "../logFocus";
@@ -899,6 +899,9 @@ export function QuickAccessPanel() {
     JSON.stringify([chat.gameKey,logTurn?.turn.visualId,logTurn?.current?.id]),game?.name||"",game?.appId||0,
     currentStep?.pick,areaLog.facts?.worth?.gear,stepIcon);
   const currentGear=actionGear(currentStep,areaLog.facts?.worth?.gear||[],icon?.card);
+  const focusedItem=qamVisible && tab==="log" && game && !areaOpen && logTurn?.current && <DeckFacts key={areaLog.at+logTurn.current.id} scope={game.key} {...areaLog} focusStep={currentStep?.text || focusText}
+        facts={{ok:true,key:areaLog.facts?.key||icon?.key,slug:areaLog.facts?.slug||"action",
+          worth:{gear:currentGear,people:[],quests:[],todo:[]}}}/>;
   const media = (()=>{
     if (!qamVisible || tab!=="log" || !logTurn?.current || areaOpen) return null;
     const {turn,index,current}=logTurn;
@@ -907,8 +910,10 @@ export function QuickAccessPanel() {
     const key=JSON.stringify([turn.visualId,turn.at,index,current.id]);
     if (picked?.kind==="spot") return <TargetShot key={key} Button={DialogButton} src={picked.shot} point={picked.point} alt={t("shot.alt")}/>;
     if (picked?.kind==="drawn" && turn.drawn) return <DeckDrawn key={key} drawn={turn.drawn} onWrong={()=>{if(getChat().history[index]?.drawn===turn.drawn) hideDrawn(index)}}/>;
-    if (picked?.kind==="visual" && currentVisual) return <DeckVisual key={key} compact={currentVisual.kind==="video"} visual={currentVisual}
-      visualRef={turn.visualRef} onWrong={()=>{if(getChat().history[index]?.visual===turn.visual) hideVisual(index)}}/>;
+    if (picked?.kind==="visual" && currentVisual) return <>
+      {currentVisual.kind==="video" && besideVideo(currentStep,currentGear) && focusedItem}
+      <DeckVisual key={key} compact={currentVisual.kind==="video"} visual={currentVisual}
+      visualRef={turn.visualRef} onWrong={()=>{if(getChat().history[index]?.visual===turn.visual) hideVisual(index)}}/></>;
     return null;
   })();
   const logTab = (
@@ -925,9 +930,7 @@ export function QuickAccessPanel() {
         </PanelSectionRow>
       )}
       {media && <PanelSectionRow>{media}</PanelSectionRow>}
-      {!media && game && !areaOpen && logTurn?.current && <DeckFacts key={areaLog.at+logTurn.current.id} scope={game.key} {...areaLog} focusStep={focusText}
-        facts={{ok:true,key:areaLog.facts?.key||icon?.key,slug:areaLog.facts?.slug||"action",
-          worth:{gear:currentGear,people:[],quests:[],todo:[]}}}/>}
+      {!media && focusedItem}
       {game && (areaLog.facts || areaLog.finding || (!game.ask && game.appId>0)) && <PanelSectionRow>
         <AreaButton Button={DialogButton} locale={getLocale()} open={areaOpen} place={lastPlace(game.name) || undefined} toggle={()=>setAreaOpen(!areaOpen)}/>
       </PanelSectionRow>}

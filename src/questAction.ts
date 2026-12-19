@@ -31,7 +31,7 @@ export function asksForAction(q:string):boolean {
 }
 
 type Gear = {id:string; name:string; effect?:string; elsewhere?:boolean; card?:{pic?:string;picHidden?:boolean;rid:string;page?:{title:string;url:string;site:string}}};
-const norm=(s:string)=>s.normalize('NFKC').toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+export const norm=(s:string)=>s.normalize('NFKC').toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
 // Match the full item before filtering marks, so a hidden entry cannot
 // reappear under a generated ID. Never put a destination item in Explore area.
 export function actionGear<T extends Gear>(step:Step|undefined, gear:T[], icon?:Gear['card']) {
@@ -44,6 +44,13 @@ export function actionGear<T extends Gear>(step:Step|undefined, gear:T[], icon?:
   }
   if(gear.some(g=>norm(g.name)===norm(pick.name))) return [];
   return [{...pick,id:'action.'+norm(pick.name),where:step.where,how:step.text,card:icon,temporary:true}];
+}
+
+// A video explains the route. Keep the named item's picture available too,
+// without adding an unrelated area row or duplicating another illustration.
+export function besideVideo(step:Step|undefined,gear:Gear[]) {
+  return !!step?.pick && step.kind==='step' && gear.some(g=>norm(g.name)===norm(step.pick!.name)
+    && !g.elsewhere && !!g.card?.pic && !g.card.picHidden);
 }
 
 // A verified route may have separate offsets for successive tasks. Never show
