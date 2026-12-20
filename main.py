@@ -1098,6 +1098,57 @@ def _retry_turn(status: int) -> bool:
 
 
 class Plugin:
+    def _companion_lock(self):
+        if not hasattr(self, "_account_lock"):
+            self._account_lock = asyncio.Lock()
+        return self._account_lock
+
+    async def companion_sync(self, req: Dict[str, Any]) -> Dict[str, Any]:
+        """Serialize snapshots and explicit edits with answer saves. Never run an idle worker."""
+        async with self._companion_lock():
+            auth = self.state.get("auth")
+            if not auth or not auth.get("progressSession") or req.get("session") != auth["progressSession"]:
+                return {"ok": False, "guest": True}
+            edit = req.get("edit")
+            game = req.get("game")
+            queue = auth.setdefault("stepQueue", [])
+            if edit:
+                def same(row):
+                    x = row["edit"]
+                    return (row["game"] == game and x["mid"] == edit["mid"] and x["index"] == edit["index"]
+                            and x.get("tabId") == edit.get("tabId") and x.get("answerId") == edit.get("answerId"))
+                queue[:] = [x for x in queue if not same(x)]
+                queue.append({"game": game, "edit": edit})
+                self._save()
+            token = await self._account_token()
+            if not token or self.state.get("auth") is not auth:
+                return {"ok": False, "pending": bool(queue)}
+            await self._flush_erases(token)
+            await self._flush_turns(token)
+            if self.state.get("auth") is not auth:
+                return {"ok": False, "guest": True}
+            if self.state.get("turnQueue") or self.state.get("eraseQueue"):
+                return {"ok": False, "pending": True}
+            conflict = False
+            for _ in range(min(5, len(queue))):
+                change = queue[0]
+                status, data = await self._http("POST", "/api/account/companion", body=change, token=token)
+                if self.state.get("auth") is not auth:
+                    return {"ok": False, "guest": True}
+                if status in (400, 409):
+                    conflict = True
+                elif status != 200 or not data.get("ok"):
+                    return {"ok": False, "pending": True}
+                queue.pop(0)
+                self._save()
+            if queue:
+                return {"ok": False, "pending": True}
+            body = {"game": game, "since": None if edit or conflict else req.get("since")}
+            status, data = await self._http("POST", "/api/account/companion", body=body, token=token)
+            if status != 200 or self.state.get("auth") is not auth:
+                return {"ok": False}
+            return {**data, "conflict": conflict}
+
     # ---- lifecycle ---------------------------------------------------------------------------
 
     async def _main(self):
@@ -1212,8 +1263,9 @@ class Plugin:
             timeout = aiohttp.ClientTimeout(total=timeout_s)
             connector = aiohttp.TCPConnector(ssl=self._ssl)
             async with aiohttp.ClientSession(timeout=timeout, connector=connector) as session:
+                base = self._api_base()
                 async with session.request(
-                    method, f"{self._api_base()}{path}", json=body, headers=headers
+                    method, f"{base}{path}", json=body, headers=headers
                 ) as resp:
                     try:
                         data = await resp.json(content_type=None)
@@ -1245,6 +1297,8 @@ class Plugin:
             status, data = await self._http(
                 "POST", "/api/device/refresh", body={"refreshToken": auth["refreshToken"]}
             )
+            if self.state.get("auth") is not auth:
+                return None, False, "Account changed"
             if status == 200 and data.get("idToken"):
                 auth["idToken"] = data["idToken"]
                 auth["refreshToken"] = data.get("refreshToken") or auth["refreshToken"]
@@ -1253,6 +1307,8 @@ class Plugin:
             elif status in (400, 401, 403):
                 # Refresh token was revoked or expired. Fall back to guest and tell the UI.
                 decky.logger.info("Linked account expired; falling back to guest mode")
+                self.state.pop("turnQueue", None)
+                self.state.pop("eraseQueue", None)
                 self.state["auth"] = None
                 self.state["relink_needed"] = True
                 self._save()
@@ -1381,8 +1437,13 @@ class Plugin:
     async def get_state(self) -> Dict[str, Any]:
         env = _clean_env()
         auth = self.state.get("auth")
+        # Upgrade linked installs in place. The session only guards stale panel edits.
+        if auth and not auth.get("progressSession"):
+            auth["progressSession"] = secrets.token_hex(12)
+            self._save()
         return {
             "linked": bool(auth),
+            "progressSession": (auth or {}).get("progressSession"),
             "email": (auth or {}).get("email"),
             "relinkNeeded": bool(self.state.get("relink_needed")),
             "settings": {
@@ -1630,17 +1691,33 @@ class Plugin:
         return token if token and not is_guest else None
 
     async def save_turn(self, req: Dict[str, Any]) -> Dict[str, Any]:
+        async with self._companion_lock():
+            if req.get("session") and (self.state.get("auth") or {}).get("progressSession") != req.get("session"):
+                return {"ok": False, "guest": True}
+            payload = dict(req)
+            edits = payload.pop("progress", [])
+            payload.pop("session", None)
+            if edits and req.get("session"):
+                queue = self.state["auth"].setdefault("stepQueue", [])
+                queue.extend({"game": req["game"], "edit": edit} for edit in edits[:8])
+                self._save()
+            return await self._save_turn_locked(payload)
+
+    async def _save_turn_locked(self, req: Dict[str, Any]) -> Dict[str, Any]:
         """One question and its answer saved to the game's space on the account (the server's /api/account/turn), so the
         desktop app and the web app show it too. Linked accounts only. One that couldn't be saved (offline, the server
         busy) waits on this Deck and is sent the next time the account is read or a question saved (audit B9, Dec 14
         2026: it was lost, so the other devices never had it); the server keeps one copy per id."""
         if not self.state.get("auth"):
             return {"ok": False, "guest": True}
+        auth = self.state["auth"]
         token = await self._account_token()
+        if self.state.get("auth") is not auth:
+            return {"ok": False, "guest": True}
         if token:
             await self._flush_turns(token)
         ok, status = (await self._send_turn(token, req)) if token else (False, 0)
-        if not ok and _retry_turn(status):
+        if not ok and _retry_turn(status) and self.state.get("auth") is auth:
             self._queue_turn(req)
             self._save()
         return {"ok": ok, **({"queued": True} if not ok and _retry_turn(status) else {})}
@@ -2233,7 +2310,8 @@ class Plugin:
             timeout = aiohttp.ClientTimeout(total=CHAT_TIMEOUT_S)
             connector = aiohttp.TCPConnector(ssl=self._ssl)
             async with aiohttp.ClientSession(timeout=timeout, connector=connector) as session:
-                async with session.post(f"{self._api_base()}/api/chat", json={**payload, "stream": True}, headers=headers) as resp:
+                base = self._api_base()
+                async with session.post(f"{base}/api/chat", json={**payload, "stream": True}, headers=headers) as resp:
                     if "ndjson" not in (resp.headers.get("Content-Type") or ""):
                         # Not streamed (sign-in refused, an error page, an older server): read as _http does.
                         try:
@@ -2357,6 +2435,7 @@ class Plugin:
             if shot["ok"]:
                 shot_url = f"data:{shot['mime']};base64,{shot['b64']}"
                 payload["imageBase64"] = shot_url
+                payload["precision"] = 1
                 screenshot_state = "attached"
             else:
                 screenshot_state, screenshot_error = "failed", shot["error"]
@@ -2413,7 +2492,11 @@ class Plugin:
                 result["qtype"] = data["qtype"]
             # Markers on the screenshot: the answer page shows the screenshot with them drawn on.
             points = _points_from(data)
-            if points and shot_url:
+            if shot_url and payload.get("precision") and data.get("pointRequested") is True and not data.get("chat"):
+                result["pointRequested"] = True
+            if shot_url and isinstance(data.get("precision"), dict):
+                result.update(precision=data["precision"].get("targets"), shot=shot_url)
+            elif points and shot_url:
                 result.update(points=points, shot=shot_url)
             # Short quest name for what the player is doing (the quest log's title).
             title = str(data.get("title") or "").strip()[:60]
@@ -2490,6 +2573,10 @@ class Plugin:
         }
 
     async def poll_link(self) -> Dict[str, Any]:
+        async with self._companion_lock():
+            return await self._poll_link_locked()
+
+    async def _poll_link_locked(self) -> Dict[str, Any]:
         link = self.pending_link
         if not link:
             return {"status": "none"}
@@ -2499,7 +2586,10 @@ class Plugin:
 
         status, data = await self._http("POST", "/api/device/poll", body={"deviceCode": link["deviceCode"]})
         if status == 200 and data.get("status") == "linked" and data.get("idToken"):
+            self.state.pop("turnQueue", None)
+            self.state.pop("eraseQueue", None)
             self.state["auth"] = {
+                "progressSession": secrets.token_hex(12),
                 "idToken": data["idToken"],
                 "refreshToken": data.get("refreshToken", ""),
                 "expiresAt": time.time() + (_to_int(data.get("expiresIn")) or 3600),
@@ -2537,6 +2627,12 @@ class Plugin:
         return True
 
     async def unlink(self) -> bool:
+        async with self._companion_lock():
+            return await self._unlink_locked()
+
+    async def _unlink_locked(self) -> bool:
+        self.state.pop("turnQueue", None)
+        self.state.pop("eraseQueue", None)
         self.state["auth"] = None
         self.state["relink_needed"] = False
         self.pending_link = None

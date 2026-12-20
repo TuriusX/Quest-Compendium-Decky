@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "python3 test_achievements.py && python3 test_adblock.py && python3 test_ask_steps.py && python3 test_backend.py && python3 test_chronicle.py && python3 test_detect.py && python3 test_erase.py && python3 test_funnel.py && python3 test_guides.py && python3 test_list.py && python3 test_markers.py && python3 test_quiet.py && python3 test_talk.py && python3 test_tls.py && python3 test_turn_queue.py && python3 test_voice.py && npx tsx askFocus.test.ts && npx tsx questAction.test.ts && npx tsx firstAsk.test.ts && npx tsx accountSync.test.ts && npx tsx guideIndex.test.ts && npx tsx running.test.ts && npx tsx talkVoice.test.ts"
+    "test": "python3 test_companion.py && npx tsx companion.test.ts && python3 test_achievements.py && python3 test_adblock.py && python3 test_ask_steps.py && python3 test_backend.py && python3 test_chronicle.py && python3 test_detect.py && python3 test_erase.py && python3 test_funnel.py && python3 test_guides.py && python3 test_list.py && python3 test_markers.py && python3 test_quiet.py && python3 test_talk.py && python3 test_tls.py && python3 test_turn_queue.py && python3 test_voice.py && npx tsx askFocus.test.ts && npx tsx questAction.test.ts && npx tsx firstAsk.test.ts && npx tsx accountSync.test.ts && npx tsx guideIndex.test.ts && npx tsx running.test.ts && npx tsx talkVoice.test.ts"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",

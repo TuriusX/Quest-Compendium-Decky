@@ -65,6 +65,7 @@ export const aiLanguageName = (): string => AI_NAMES[current];
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  'spot.noMatch': 'No clear target to mark. Move closer or try another angle.',
   "card.questionsLeft": "{n} questions left",
   "shot.marked1": "1 spot marked on your screenshot: see it",
   "shot.markedN": "{n} spots marked on your screenshot: see them",
@@ -627,6 +628,7 @@ const en: Dict = {
 };
 
 const es: Dict = {
+  'spot.noMatch': 'No se distingue qué marcar. Acércate o prueba otro ángulo.',
   "card.questionsLeft": "Quedan {n} preguntas",
   "shot.marked1": "1 lugar marcado en tu captura: verlo",
   "shot.markedN": "{n} lugares marcados en tu captura: verlos",
@@ -1057,6 +1059,7 @@ const es: Dict = {
 };
 
 const pt: Dict = {
+  'spot.noMatch': 'Não deu para identificar o alvo. Aproxime-se ou tente outro ângulo.',
   "card.questionsLeft": "Restam {n} perguntas",
   "shot.marked1": "1 lugar marcado na sua captura: ver",
   "shot.markedN": "{n} lugares marcados na sua captura: ver",
@@ -1486,7 +1489,14 @@ const pt: Dict = {
   "browser.backendDown": "O plugin não está respondendo.",
 };
 
-const DICTS: Record<Locale, Dict> = { en, es, pt, de: {}, fr: {}, ru: {}, ja: {}, ko: {}, zh: {} };
+const DICTS: Record<Locale, Dict> = { en, es, pt,
+  de: { 'spot.noMatch': 'Kein eindeutiges Ziel zum Markieren. Geh näher heran oder ändere den Blickwinkel.' },
+  fr: { 'spot.noMatch': 'Cible trop difficile à distinguer. Rapprochez-vous ou changez d’angle.' },
+  ru: { 'spot.noMatch': 'Неясно, что отметить. Подойдите ближе или смените ракурс.' },
+  ja: { 'spot.noMatch': '対象を特定できません。近づくか、角度を変えてみてください。' },
+  ko: { 'spot.noMatch': '표시할 대상을 찾지 못했어요. 가까이 가거나 각도를 바꿔 보세요.' },
+  zh: { 'spot.noMatch': '无法确定要标记的目标。请靠近一点或换个角度。' }
+ };
 
 /** For the translation script: the English source and the hand-written dictionaries. */
 export const SOURCE_STRINGS = en;

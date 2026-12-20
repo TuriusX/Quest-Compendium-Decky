@@ -1,3 +1,8 @@
+import { UpdateNotice } from "./UpdateNotice";
+import { checkSoon, useUpdate } from "../update";
+import {editFor} from "../companion";
+import {Shot,validTargets} from "./PrecisionShot";
+import {CompanionStatus,useCompanion} from "./Companion";
 import {collection,installments,specificTitle,needsArea,focusText as contextLabels,type Focus} from "../askFocus";
 import {
   ButtonItem,
@@ -10,18 +15,16 @@ import {
 import { offerWorth } from "../worthBus";
 import { useEffect, useRef, useState } from "react";
 import { FaChevronDown, FaChevronRight, FaChevronUp, FaCog, FaComments, FaKeyboard, FaMicrophone, FaPlus, FaRegCommentDots, FaTrash } from "react-icons/fa";
-import { ask, AskRequest, AnswerModel, getQuota, getState, saveSettings, learnGame, PluginState, Turn, visual, drawn, getRecap, saveRecap, chronicle, saveTurn, accountTurns, eraseGame, funnelOpened, funnelStep } from "../api";
-import { deckMid, mergeShared } from "../accountSync";
+import { ask, AskRequest, AnswerModel, getQuota, getState, saveSettings, learnGame, PluginState, Turn, visual, drawn, getRecap, saveRecap, chronicle, saveTurn, eraseGame, funnelOpened, funnelStep } from "../api";
+import { deckMid } from "../accountSync";
 import { TalkTab } from "./TalkTab";
 import { FirstAsk } from "./FirstAsk";
 import { Logo } from "./Brand";
 import { openTyping } from "./TypeModal";
-import { askReading, clearTalk, forgetTalk, getTalk, readAnswer, readMore, readRecapAloud, stopVoice, switchTalk, talkDropBefore, talkFromAccount, useTalk } from "../talk";
+import { askReading, clearTalk, forgetTalk, getTalk, readAnswer, readMore, readRecapAloud, stopVoice, switchTalk, useTalk } from "../talk";
 import { sharedHistory } from "../talkVoice";
 import { balancesOf, deviceTimeZone, modelLabel, questionsLine } from "../answerModel";
 import { AnswerMeter } from "./AnswerMeter";
-import { UpdateNotice } from "./UpdateNotice";
-import { checkSoon, useUpdate } from "../update";
 import { currentGame, fallbackGameName, refreshGame, useCurrentGame } from "../game";
 import { followGame } from "../running";
 import { forgetPlace, lastPlace, rememberPlace } from "../qcGuides";
@@ -36,7 +39,7 @@ import { focusedTurn, checkedSteps } from "../logFocus";
 import { AreaButton, focusCss } from "./QuestFocus";
 import { getLocale, aiLanguageName, setLocaleSetting, useT } from "../i18n";
 import { ANSWER_ROUTE, openPage, SETTINGS_ROUTE } from "../routes";
-import { dropBefore, forgetConversation, getChat, hideDrawn, hideVisual, keepRecentShots, lastAnswerTurn, lastMarkedAnswer, lastQuestion, mergeQuota, resetConversation, setChat, setTurnDrawn, setTurnVisual, startedOverAt, switchConversation, useChat } from "../store";
+import { forgetConversation, getChat, hideDrawn, hideVisual, keepRecentShots, lastAnswerTurn, lastMarkedAnswer, lastQuestion, mergeQuota, resetConversation, setChat, setTurnDrawn, setTurnVisual, switchConversation, useChat } from "../store";
 import { DeckVisual } from "./DeckVisual";
 import { DeckDrawn } from "./DeckDrawn";
 import { agoText, recapFrom, recapShowing, RECAP_GAP_MS, setRecapShowing } from "../recap";
@@ -135,8 +138,10 @@ export function QuickAccessPanel() {
   const game = useCurrentGame(qamVisible);
   const chat = useChat();
   const browser = useBrowser();
-  // A new version is looked for each time the menu opens (at most every 5 minutes), so its notice shows quickly.
   useEffect(() => { if (qamVisible) checkSoon(); }, [qamVisible]);
+  const update=useUpdate();
+
+
   // From install to first question (main.py funnel_step): the panel opened, a game detected; never in the way.
   useEffect(() => { if (qamVisible) funnelOpened().catch(() => {}); }, [qamVisible]);
   useEffect(() => { if (game) funnelStep("game").catch(() => {}); }, [game?.name]);
@@ -156,7 +161,6 @@ export function QuickAccessPanel() {
   const [moreOpen, setMoreOpen] = useState(false);
   // The question being worked on: whether a screenshot went with it, and which model answers (the working state).
   const [working, setWorking] = useState<{ shot: boolean; model: AnswerModel }>({ shot: false, model: "pro" });
-  const update = useUpdate();
   // One ask button (owner, Nov 21 2026, as desktop 0.9.7): no Pro / Fast pick. Every question asks for a best answer;
   // the server answers with a quick one when today's best answers are used. The note stays until the next question.
   const [modelNote, setModelNote] = useState("");
@@ -223,30 +227,12 @@ export function QuickAccessPanel() {
     if (switchConversation(key) && key && game) setSwitchedTo(game.name);
   };
   // The account's questions for this game (owner, Dec 1 2026): asked on the desktop app, the web app or another Deck.
-  // When the menu opens or the game changes (at most every 20 s per game), the ones this Deck doesn't have join the
+  // Only while visible, other devices can add to the
   // conversation in the order they were asked. Linked accounts only (main.py account_turns); never while answering.
-  const sharedAt = useRef<Record<string, number>>({});
+  const sync=useCompanion(game,ps?.progressSession,qamVisible,chat.gameKey,chat.busy);
   // Talk keeps one conversation per game, like Ask (src/talk.ts).
   useEffect(() => switchTalk(chat.gameKey), [chat.gameKey]);
   const talkState = useTalk();
-  useEffect(() => {
-    if (!qamVisible || !ps?.linked || !game || game.ask || game.key !== chat.gameKey || chat.busy) return;
-    const key = game.key;
-    if (Date.now() - (sharedAt.current[key] || 0) < 20_000) return;
-    sharedAt.current[key] = Date.now();
-    void accountTurns({ game: { name: game.name, appId: game.appId } }).then((r) => {
-      // Deleted on another device (Delete this playthrough): what this Deck still has from before then goes first.
-      if (r?.ok && r.erasedAt) { dropBefore(key, r.erasedAt); talkDropBefore(key, r.erasedAt); }
-      const now = getChat();
-      if (r?.ok) talkFromAccount(key, r.talk);
-      if (!r?.ok || !r.turns?.length || now.gameKey !== key || now.busy) return;
-      const merged = mergeShared(now.history, r.turns.filter((x) => x.at > startedOverAt(key)));
-      if (!merged) return;
-      setChat({ history: keepRecentShots(merged) });
-      const latest = [...merged].reverse().find((x) => x.role === "assistant" && x.place);
-      if (latest?.fromAccount && latest.place) rememberPlace(game.name, latest.place);
-    }).catch(() => {});
-  }, [qamVisible, ps?.linked, game?.key, chat.gameKey, chat.busy]);
   // "Where was I?" (session companion step 1): a game that starts after a day or more away shows what the player was
   // last doing there, at the top of the Ask tab, until dismissed or the next question.
   const [recap, setRecap] = useState(recapShowing());
@@ -464,7 +450,11 @@ export function QuickAccessPanel() {
         if (res.modelUsed) answerTurn.model = res.modelUsed;
         // A quick reply (one question tab): "Answer in full" under it.
         if (res.chat) answerTurn.chat = true;
-        if (res.shot && res.points?.length) {
+        if(res.pointRequested&&!res.points?.length&&!(res.shot&&validTargets(res.precision)))answerTurn.pointMiss=true;
+        if(res.shot&&validTargets(res.precision)){
+          answerTurn.precision=res.precision;
+          answerTurn.shot=res.shot;
+        }else if (res.shot && res.points?.length) {
           answerTurn.shot = res.shot;
           answerTurn.points = res.points;
           // Checked before they count: close-ups of each spot, markers that aren't really there left out.
@@ -484,24 +474,32 @@ export function QuickAccessPanel() {
         patch.pending = null;
         patch.freshAnswer = true;
         const before = [...getChat().history];
+        const progress: NonNullable<ReturnType<typeof editFor>>[]=[];
         // The objective's steps the question said are done come off; one the screenshot shows finished is offered.
         // (Only in the conversation it was asked in: B4.)
         const sameGame = getChat().gameKey === askedIn;
         const ot = objNow && sameGame ? before[objNow.index] : undefined;
         if (objNow?.objective && ot && ot.role === "assistant" && ot.steps===objNow.turn.steps && ot.doneSteps===objNow.turn.doneSteps) {
+          for(const i of res.objectiveDone || []){
+            const edit=editFor(before,ot,i,true);
+            if(edit&&!ot.doneSteps?.includes(i))progress.push(edit);
+          }
           const done = new Set([...(ot.doneSteps ?? []), ...(res.objectiveDone ?? [])]);
           const looks = (res.objectiveLooksDone ?? []).filter((i) => !done.has(i) && !!ot.steps?.[i]);
           before[objNow.index] = { ...ot, doneSteps: [...done].sort((a, b) => a - b), looksDone: looks.length ? Math.min(...looks) : undefined };
         }
         // (A spoken question: the words the server wrote out, not "Voice message".)
         const askedText = opts.audio && res.heard ? res.heard : q;
+        if(answerTurn.nowGoal!==false && answerTurn.steps?.some(s=>s.kind!=="warning")) {
+          for(let i=0;i<before.length;i++)if(before[i].selected)before[i]={...before[i],selected:false};
+        }
         patch.history = keepRecentShots([...before, { role: "user", text: askedText, at: askedAt, mid: deckMid(answerTurn.visualId!) }, answerTurn]);
         // The account (linked Decks): this question and answer go to the game's space, so the desktop app and the web
         // app show it too (main.py save_turn; a guest's stay on this Deck).
-        if (liveGame) {
-          void saveTurn({
+        if (liveGame && ps.progressSession) {
+          void saveTurn({ session:ps.progressSession, progress,
             game: liveGame,
-            turn: { id: answerTurn.visualId!, q: opts.audio ? res.heard || "" : q, voice: !!opts.audio, at: askedAt, answer: res.text, model: res.modelUsed, title: res.title, steps: res.steps, combat: res.combat, sources: res.sourceLinks },
+            turn: { companionNow:answerTurn.nowGoal!==false, id: answerTurn.visualId!, q: opts.audio ? res.heard || "" : q, voice: !!opts.audio, at: askedAt, answer: res.text, model: res.modelUsed, title: res.title, steps: res.steps, combat: res.combat, sources: res.sourceLinks },
             place: res.place?.name ? res.place : null,
           }).catch(() => {});
         }
@@ -587,7 +585,7 @@ export function QuickAccessPanel() {
   const askQuick = (id: QuickId) => submit(t(quickLabelKey(id)), { quick: id, ...(id === "where" ? { shot: true } : {}) });
   // The chips that fit (as in the desktop app): starters before an answer, two follow-ups after it ("Show me where on
   // screen" needs an answer about a screenshot and a fresh screenshot of the game now).
-  const chips = quickChips({ asked: canFollow, combat: !!last?.turn.combat, canShowWhere: canNextTurn && !!last?.turn.sawShot });
+  const chips = quickChips({ asked: canFollow, combat: !!last?.turn.combat, canShowWhere: canNextTurn && !!last?.turn.sawShot && !last.turn.precision });
   const tab = browser.tab;
   const firstAsk = ONE_TAB && chat.history.length === 0 && !chat.busy;
   const starterGame = game && !game.ask && !game.stream && game.key === chat.gameKey ? game : null;
@@ -688,6 +686,8 @@ export function QuickAccessPanel() {
               </div>
             </PanelSectionRow>
           )}
+          {!last.turn.collapsed&&last.turn.pointMiss&&<PanelSectionRow><div className="qc-note">{t('spot.noMatch')}</div></PanelSectionRow>}
+          {!last.turn.collapsed&&last.turn.shot&&last.turn.precision&&<PanelSectionRow><Shot key={last.turn.visualId} Button={DialogButton} title={t('shot.alt')} frame={{image:last.turn.shot,targets:last.turn.precision}}/></PanelSectionRow>}
           <PanelSectionRow>
             {/* A short page at a time. Full answer keeps its uninterrupted layout. */}
             {last.turn.collapsed ? (
@@ -979,9 +979,10 @@ export function QuickAccessPanel() {
   const logTab = (
     <PanelSection>
       <style>{focusCss}</style>
+      <CompanionStatus status={sync.status}/>
       {logTurn ? (
         <PanelSectionRow>
-          <QuestLog people={areaLog.facts?.worth?.people} ask={initial=>openTyping({initial,title:t("ask.typeTitle"),label:t("ask.followup"),sendLabel:t("ask.button"),
+          <QuestLog busy={chat.busy} change={sync.change} people={areaLog.facts?.worth?.people} ask={initial=>openTyping({initial,title:t("ask.typeTitle"),label:t("ask.followup"),sendLabel:t("ask.button"),
             onSend:text=>{setTab("companion");void submit(text);}})} key={`${chat.gameKey}:${logTurn.turn.visualId || logTurn.index}`} turn={logTurn.turn} turnIndex={logTurn.index} onNextTurn={canNextTurn ? nextTurn : undefined} nextTurnDisabled={chat.busy || !ps} />
         </PanelSectionRow>
       ) : (
@@ -1064,12 +1065,7 @@ export function QuickAccessPanel() {
         )}
         {/* A free trial's last day: it ends tomorrow, then $4.99/month. */}
         <TrialEndsNote trialEnd={q?.trialEnd} />
-        {/* A newer version is out (installed by hand, so it doesn't update itself): how to get it. */}
-        {update && (
-          <PanelSectionRow>
-            <UpdateNotice />
-          </PanelSectionRow>
-        )}
+        {update && <PanelSectionRow><UpdateNotice /></PanelSectionRow>}
         {backendDown && (
           <PanelSectionRow>
             <div className="qc-note qc-err">{t("backend.down")}</div>

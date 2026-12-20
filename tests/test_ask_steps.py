@@ -33,6 +33,10 @@ async def chat(req):
              {"t": "text", "add": "He's in "}, {"t": "text", "add": "Westcliff."},
              {"t": "done", "status": 200, "text": "He's in Westcliff.", "modelUsed": "Pro", "answeredWith": "pro", "title": "Find Barcus", "nowGoal": True, "place": {"name":"Old camp"}, "placeRead":{"area":"Market"},
               "steps": [{"kind": "step", "text": "Go to Westcliff"}]}]
+    if body.get('question') == 'Mark the missing button':
+        lines[-1]['pointRequested']=True
+    elif body.get('precision') and body.get('imageBase64'):
+        lines[-1]['precision']={'still':True,'targets':[{'x':.67,'y':.31,'label':'Open gate'}]}
     for l in lines:
         await resp.write((json.dumps(l) + "\n").encode())
         await asyncio.sleep(0.02)
@@ -91,6 +95,16 @@ async def run():
           and seen["chat"].get("installment")=="Example II")
     await p.ask({"question":"gear", "quick":"gear", "generalAdvice":True})
     check("general advice is explicit", seen["chat"].get("generalAdvice") is True)
+    async def preview_capture():
+        return {"ok":True,"mime":"image/jpeg","b64":"c2FtcGxl"}
+    p._capture=preview_capture
+    r=await p.ask({"question":"Which gate?", "includeScreenshot":True})
+    check("single screenshot and streamed precision data without legacy checks",r.get("precision")==[{'x':.67,'y':.31,'label':'Open gate'}]
+        and r.get("shot")==seen['chat'].get("imageBase64") and not r.get("points"))
+    r=await p.ask({"question":"Mark the missing button", "includeScreenshot":True})
+    check("requested but ambiguous keeps the answer without a screenshot", r.get("pointRequested") and r.get("text") and not r.get("shot"))
+    r=await p.ask({"question":"Mark the missing button"})
+    check("no marker message without an attached frame", not r.get("pointRequested"))
     async def fail_capture():
         return {"ok":False,"error":"capture unavailable"}
     p._capture = fail_capture

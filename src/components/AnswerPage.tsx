@@ -8,6 +8,7 @@ import { DeckSources } from "./DeckSources";
 import { ThemeStyle } from "../theme";
 import { AnswerBlocks } from "./AnswerBlocks";
 import { MarkedShot } from "./MarkedShot";
+import {Shot} from "./PrecisionShot";
 import { isChecking } from "../markerCheck";
 
 import { PageHeader } from "./Brand";
@@ -18,6 +19,7 @@ import { modelLabel } from "../answerModel";
 /** Full-screen reader: the whole conversation for the current game, as a scrolling chat. */
 export function AnswerPage() {
   const t = useT();
+  const noMatch = t("spot.noMatch");
   const chat = useChat();
   const game = useCurrentGame();
   const turns = chat.history;
@@ -51,6 +53,8 @@ export function AnswerPage() {
                 <ReportedNote turnIndex={i} />
               ) : (
                 <>
+                  {t.pointMiss&&<div className="qc-note">{noMatch}</div>}
+                  {t.shot&&t.precision&&<Shot key={t.visualId} Button={DialogButton} title={t.precision[0].label} frame={{image:t.shot,targets:t.precision}}/>}
                   {((t.points && t.points.length > 0) || !!t.removedMarkers?.length) && (
                     <MarkedShot shot={t.shot} points={t.points ?? []} done={t.donePoints} checking={isChecking(t.checkId)} removed={t.removedMarkers} />
                   )}

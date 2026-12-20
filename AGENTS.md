@@ -43,7 +43,6 @@ elsewhere; say so rather than working around it. None of the checks need keys.
 - **The Guides tab blocks ads** (`guide_adblock`) and identifies itself honestly to wikis (its own User-Agent).
 - **No spoiler handling, warnings or blurring.**
 - **Every feature must work for a game with no guide.**
-- **Holiday code freeze, Dec 20 2026 – Jan 2 2027:** fixes only.
 
 ## Rules for agents
 

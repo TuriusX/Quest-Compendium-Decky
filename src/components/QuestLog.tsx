@@ -6,7 +6,7 @@ import { QuestFocus } from "./QuestFocus";
 import { beforeChoice } from "../questAction";
 import { taskRows } from "../logFocus";
 import { getLocale, useT } from "../i18n";
-import { toggleStep, answerLooksDone } from "../store";
+import { getChat, toggleStep, answerLooksDone } from "../store";
 
 /**
  * The answer's quest log, like the desktop app's: its title, then the 1-4 things to keep in mind (steps to take,
@@ -20,6 +20,7 @@ export function QuestLog({
   turn,
   turnIndex,
   people,
+  busy,change,
   onNextTurn,
   nextTurnDisabled,
   ask,
@@ -28,6 +29,8 @@ export function QuestLog({
   turn: Turn;
   turnIndex: number;
   people?:LocalPerson[];
+  change:(turn:Turn,index:number,done:boolean)=>void;
+  busy:boolean;
   onNextTurn?: () => void;
   nextTurnDisabled?: boolean;
 }) {
@@ -45,7 +48,7 @@ export function QuestLog({
       <QuestFocus locale={getLocale()} people={people} Button={DialogButton} rows={rows}
         heading={turn.combat?t("log.battle"):undefined}
         goal={turn.title || rows[0].text} complete={!current}
-        toggle={s=>toggleStep(turnIndex,Number(s.id))}
+        toggle={s=>{if(!busy&&getChat().history[turnIndex]===turn){change(turn,Number(s.id),!s.done);toggleStep(turnIndex,Number(s.id));}}}
         expanded={expanded} expand={setExpanded} context={!turn.combat} ask={ask}/>
       {!leading && current && warning && (turn.combat || rows.length===1 || expanded) && <div className="qc-note" style={{color:"#f6d399"}}>⚠ {warning.label || warning.text}</div>}
       {/* Looks done (Nov 20 2026): a later screenshot showed this step finished. Offered, never removed by itself. */}
@@ -53,7 +56,7 @@ export function QuestLog({
         <div className="qc-looks">
           <div className="qc-note">✓ {t("log.looksDone", { step: steps[turn.looksDone]?.label || steps[turn.looksDone]?.text || "" })}</div>
           <Focusable flow-children="horizontal" style={{ display: "flex", gap: 6, marginTop: 4 }}>
-            <DialogButton className="qc-mini-btn" onClick={() => answerLooksDone(turnIndex, true)}>{t("log.looksDoneYes") + " ✓"}</DialogButton>
+            <DialogButton className="qc-mini-btn" disabled={busy} onClick={() => {if(getChat().history[turnIndex]!==turn)return;change(turn,turn.looksDone!,true);answerLooksDone(turnIndex,true)}}>{t("log.looksDoneYes") + " ✓"}</DialogButton>
             <DialogButton className="qc-mini-btn" onClick={() => answerLooksDone(turnIndex, false)}>{t("log.looksDoneNo")}</DialogButton>
           </Focusable>
         </div>

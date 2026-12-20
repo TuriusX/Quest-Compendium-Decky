@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+- Open the gold Q and scan Phone companion to follow your game on your phone. Link the same account to sync steps and answers while Quick Access is open.
+- Ask about a screenshot to see a highlighted target when identifiable. Select the picture for a close-up or step through a numbered puzzle.
+
 ## 1.0.8
 - Choose the game in a collection and tell Quest Compendium where you are if it can’t see your screen. Follow-ups wait for a completed answer, and a failed screenshot gives you another way to ask.
 

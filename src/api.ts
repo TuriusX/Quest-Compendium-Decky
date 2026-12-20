@@ -76,6 +76,7 @@ export interface QuestStep {
 }
 
 export interface PluginState {
+  progressSession?:string;
   linked: boolean;
   email: string | null;
   relinkNeeded: boolean;
@@ -97,6 +98,10 @@ export type WikiPage = { url: string; title: string; site: string };
 export type DeckDrawn = { kind: "drawn"; url: string; on: "screen" | "wiki" | "illustration"; alt: string; page?: WikiPage; found?: boolean };
 
 export interface Turn {
+  sharedTab?:string;
+  answerId?:string;
+  selected?:boolean;
+  passed?:number[];
   role: "user" | "assistant";
   text: string;
   /** When it was asked or answered (ms; turns from before Dec 1 2026 have none). */
@@ -116,6 +121,8 @@ export interface Turn {
   drawnHidden?: boolean;
   /** Answers only: the screenshot the answer is about, with the spots the AI marked on it. */
   shot?: string;
+  precision?:import('./components/PrecisionShot').Mark[];
+  pointMiss?:boolean;
   points?: ShotPoint[];
   /** Answers only: short quest name for what the player is doing. */
   title?: string;
@@ -218,6 +225,8 @@ export interface AskResult {
   /** The kind of question (location, puzzle, fight, choice, missable, general). */
   qtype?: string;
   quota?: Quota | null;
+  precision?:import('./components/PrecisionShot').Mark[];
+  pointRequested?:boolean;
   points?: ShotPoint[];
   shot?: string;
   /** Short quest name for what the player is doing. */
@@ -306,12 +315,15 @@ export type DeckRecap = { title: string; place: string; lastAsked: string; steps
 export const saveRecap = callable<[req: { gameKey: string; title: string; place: string; lastAsked: string; steps: string[] }], { ok: boolean }>("save_recap");
 export const getRecap = callable<[req: { gameKey: string }], { ok: boolean; recap: DeckRecap | null }>("get_recap");
 /** One question and its answer on the account (any device's; the server's /api/account/turns). mid: the question's id. */
-export type SharedTurn = { mid: string; q: string; answer: string; at: number; model?: string; title?: string; steps?: QuestStep[]; combat?: boolean; place?: string; sources?: { url: string; title: string; site: string }[] };
+export type SharedTurn = { answerId?:string; doneSteps?:number[]; passed?:number[]; mid: string; q: string; answer: string; at: number; model?: string; title?: string; steps?: QuestStep[]; combat?: boolean; place?: string; sources?: { url: string; title: string; site: string }[] };
 /** The account's questions (owner, Dec 1 2026): each answer saved to the game's space, and the game's latest read back. Linked accounts only. */
-export const saveTurn = callable<[req: { game: GameInfo; turn: { id: string; q: string; voice?: boolean; at: number; answer: string; model?: string; title?: string; steps?: QuestStep[]; combat?: boolean; sources?: { url: string; title: string; site: string }[] }; place?: { name: string; story?: string } | null }], { ok: boolean; guest?: boolean }>("save_turn");
+export const saveTurn = callable<[req: { session?:string; progress?:StepEdit[]; game: GameInfo; turn: { companionNow?:boolean; id: string; q: string; voice?: boolean; at: number; answer: string; model?: string; title?: string; steps?: QuestStep[]; combat?: boolean; sources?: { url: string; title: string; site: string }[] }; place?: { name: string; story?: string } | null }], { ok: boolean; guest?: boolean }>("save_turn");
 /** The game's story (server chronicle.ts): write is "Previously on…" (writes the days not written yet, gives the recap). */
 export const chronicle = callable<[req: { game: { name: string; appId: number }; tz: string; write?: boolean }], { ok: boolean; on?: boolean; guest?: boolean; recap?: string; reason?: string; wrote?: number; pending?: number }>("chronicle");
 export const accountTurns = callable<[req: { game: GameInfo }], { ok: boolean; guest?: boolean; turns: SharedTurn[]; talk?: TalkMessage[]; erasedAt?: number }>("account_turns");
+export type StepEdit={mid:string;index:number;text:string;done:boolean;tabId?:string;answerId?:string};
+export type Snapshot={ok:boolean;answersOnly?:boolean;guest?:boolean;pending?:boolean;unchanged?:boolean;ambiguous?:boolean;conflict?:boolean;stamp?:number;tabId?:string;turns?:SharedTurn[];focus?:string|null;talk?:TalkMessage[];erasedAt?:number;place?:string};
+export const companionSync=callable<[req:{game:GameInfo;session:string;since?:number;edit?:StepEdit}],Snapshot>("companion_sync");
 /** Delete this playthrough (owner, Dec 6 2026): off this Deck's "Where was I?" and, linked, off the account (every device). account: false, the account couldn't be reached (sent later). */
 export const eraseGame = callable<[req: { game: GameInfo; gameKey?: string | null }], { ok: boolean; guest?: boolean; account?: boolean }>("erase_game");
 /** One Talk message (the account's tab.talk; ids "dk…" from this Deck, "k…" from the desktop and the web app). */
