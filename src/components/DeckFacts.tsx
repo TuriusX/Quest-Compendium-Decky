@@ -116,7 +116,7 @@ export function DeckFacts({ scope, facts, finding, focusStep }: ReturnType<typeo
     const open = openItem === g.id;
     return (
       <div key={g.id} className={focusStep?"qc-facts-item qc-spotlight":"qc-facts-item"}>
-      <DialogButton className="qc-facts-row" aria-expanded={open} onClick={() => setOpenItem(open ? null : g.id)}>
+      <DialogButton className="qc-facts-row" aria-label={focusStep ? g.name : undefined} aria-expanded={open} onClick={() => setOpenItem(open ? null : g.id)}>
         <span className="qc-good-icon">
           <ItemPicture key={g.card?.pic} src={g.card?.pic} name={g.name}/>
         </span>
@@ -163,7 +163,7 @@ export function DeckFacts({ scope, facts, finding, focusStep }: ReturnType<typeo
   );
   if (focusStep) {
     const match=focusItem(focusStep,[...featured,...extra]);
-    return match ? <PanelSectionRow><Focusable className="qc-facts" flow-children="vertical">{row(match)}</Focusable></PanelSectionRow> : null;
+    return match ? <Focusable className="qc-facts" flow-children="vertical">{row(match)}</Focusable> : null;
   }
   const ach = [...achs].sort((x, y) => Number(!!y.lost) - Number(!!x.lost) || Number(!!y.missable) - Number(!!x.missable));
 

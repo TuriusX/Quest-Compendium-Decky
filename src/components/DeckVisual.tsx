@@ -2,6 +2,7 @@ import { DialogButton, Focusable } from "@decky/ui";
 import { useState } from "react";
 import { visualEvent, type DeckVisual as Visual, type VideoChoice, type WikiPage } from "../api";
 import { openReader } from "./ReaderPage";
+import { ItemPicture } from "./ItemPicture";
 import { openPicture } from "./PicturePage";
 import { useT } from "../i18n";
 import { openVideo } from "./VideoPage";
@@ -59,7 +60,7 @@ export function DeckVisual({ visual, visualRef, onWrong, compact = false }: { co
   if (compact && visual.kind === "picture") {
     return (
       <DialogButton className="qc-preview" onClick={() => openPicture(visual.url, visual.alt, visual.credit)}>
-        <img src={visual.url} alt="" />
+        <ItemPicture key={visual.url} src={visual.url} name={visual.alt}/>
         <span><b>{visual.map ? t("visual.map") : t("visual.picture")} {visual.credit || visual.page?.site}</b>{visual.alt}</span>
       </DialogButton>
     );
@@ -71,7 +72,7 @@ export function DeckVisual({ visual, visualRef, onWrong, compact = false }: { co
         <Focusable className="qc-vis-pic-btn" focusClassName="qc-focused" noFocusRing
           onActivate={() => openPicture(visual.url, visual.alt, visual.credit)}
           onClick={() => openPicture(visual.url, visual.alt, visual.credit)}>
-          <img className="qc-vis-pic" src={visual.url} alt={visual.alt} />
+          <ItemPicture key={visual.url} visualClass="qc-vis-pic" src={visual.url} name={visual.alt} large/>
         </Focusable>
         <div className="qc-vis-meta">
           {visual.map ? t("visual.map") : t("visual.picture")} · {visual.alt}

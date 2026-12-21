@@ -16,6 +16,11 @@ const copy = {
   zh: ['当前步骤','步骤清单','详情','已完成','探索区域','勾选的步骤会用于下次回答。','询问此步骤','如何完成这一步？'],
 };
 
+const completion = {
+  en:['Mark done','Directions'],es:['Completar','Indicaciones'],pt:['Concluir','Instruções'],
+  de:['Abhaken','Wegbeschreibung'],fr:['Valider','Itinéraire'],ru:['Готово','Как найти'],
+  ja:['完了にする','行き方'],ko:['완료 표시','찾는 방법'],zh:['标记完成','路线'],
+};
 const headings = {
   en:['Objective','Decision','Battle plan'], es:['Objetivo','Decisión','Plan de combate'],
   pt:['Objetivo','Decisão','Plano de batalha'], de:['Ziel','Entscheidung','Kampfplan'],
@@ -39,10 +44,10 @@ function Cue({value}:{value:string}) {
   </small>;
 }
 
-export function AreaButton({ locale, open, toggle, place, Button = 'button' }:{
-  locale:FocusLocale; open:boolean; toggle:()=>void; place?:string; Button?:Button;
+export function AreaButton({ locale, open, toggle, place, playing, Button = 'button' }:{
+  playing?:boolean; locale:FocusLocale; open:boolean; toggle:()=>void; place?:string; Button?:Button;
 }) {
-  return <Button type="button" className="qf-area" aria-expanded={open} onClick={toggle}>
+  return <Button type="button" className={playing?"qf-area qf-playing":"qf-area"} aria-expanded={open} onClick={toggle}>
     <svg viewBox="0 0 24 24" width="21" height="21" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/>
     </svg>
@@ -56,7 +61,8 @@ function Caret({open}:{open:boolean}) {
   </svg>;
 }
 
-export function QuestFocus({locale, Button='button', rows, goal, toggle, selected, select, expanded, expand, onRemove, children, ask, context, heading, complete, extra, people}:{
+export function QuestFocus({locale, Button='button', playing=false, item, rows, goal, toggle, selected, select, expanded, expand, onRemove, children, ask, context, heading, complete, extra, people}:{
+  playing?:boolean; item?:React.ReactNode;
   people?:LocalPerson[]; locale:FocusLocale; Button?:Button; rows:FocusRow[]; goal:string; toggle:(s:FocusRow)=>void;
   selected?:string|null; select?:(id:string)=>void; expanded:boolean; expand:(open:boolean)=>void;
   onRemove?:(s:FocusRow,e:React.MouseEvent)=>void; children?:React.ReactNode;
@@ -83,8 +89,14 @@ export function QuestFocus({locale, Button='button', rows, goal, toggle, selecte
     ask(question+' '+context.join(' · ').slice(0,240));
   }
   const show = !!active && details===active.id;
+  const [markDone,directions]=completion[locale];
+  const hasDirections=!!active?.action && ![active.text,active.sub,active.quote].includes(active.action);
+  const canDetail=!!(detail || children || (playing && (title || hasDirections)));
   function row(s:FocusRow, main:boolean) {
-    const contents = <>
+    const contents = playing && main ? <>
+      <span aria-hidden="true">✓</span>{markDone}
+      <span className="qf-sr">{s.text}</span>
+    </> : <>
       {s.tick && <span className="qf-box" aria-hidden="true">{s.done?'✓':''}</span>}
       <span className="qf-copy"><strong>{s.text}</strong>{!s.done && s.sub && s.sub!==s.text && (main?<Cue value={s.sub}/>:<small>{s.sub}</small>)}</span>
     </>;
@@ -95,8 +107,23 @@ export function QuestFocus({locale, Button='button', rows, goal, toggle, selecte
       onContextMenu={onRemove&&!s.done?(e:React.MouseEvent)=>onRemove(s,e):undefined}
       onClick={()=>toggle(s)}>{contents}</Button>;
   }
-  return <div className="qf-card" data-complete={done?'yes':undefined}>
+  return <div className="qf-card" data-playing={playing?'yes':undefined} data-detail={show?'yes':undefined} data-complete={done?'yes':undefined}>
 
+    {playing && active ? <>
+      <div className="qf-line" aria-live="polite">
+        <span className="qf-eyebrow"><span aria-hidden="true">◇</span> {heading || (active.battle ? battle : active.choice ? decision : current)}</span>
+        {rows.some(s=>s.tick) && <span className="qf-score">
+          {rows.length<=6 && rows.map(s=><i key={s.id} data-status={s.done?'done':s===active?'active':'later'} />)}
+          {count}/{rows.length}
+        </span>}
+      </div>
+      <div className="qf-face">
+        <div className="qf-summary"><strong>{active.text}</strong>
+          {active.sub && active.sub!==active.text && <Cue value={active.sub}/>}
+        </div>
+        {item}
+      </div>
+    </> : <>
     <div className="qf-banner" data-scene={scene} aria-live="polite">
       <QuestScene scene={scene}/>
       <div className="qf-kicker">{eyebrow}</div>
@@ -108,6 +135,7 @@ export function QuestFocus({locale, Button='button', rows, goal, toggle, selecte
     {active ? row(active,true) : <div className="qf-static" role="status"><span className="qf-box">✓</span><span className="qf-copy"><strong>{goal}</strong></span></div>}
 
 
+    </>}
     {location && <div className="qf-meet">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
         <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
@@ -119,6 +147,13 @@ export function QuestFocus({locale, Button='button', rows, goal, toggle, selecte
       </svg><span>{active.quote}</span>
     </div>}
     {extra}
+    {playing && active && (active.tick || canDetail) && <div className="qf-actions">
+      {active.tick && row(active,true)}
+      {canDetail && <Button type="button" className="qf-directions" aria-expanded={show}
+        onClick={()=>setDetails(show?'':active.id)}>
+        {hasDirections && !active.battle && !active.choice ? directions : more}<Caret open={show}/>
+      </Button>}
+    </div>}
     {active && ask && <Button type="button" className="qf-help" onClick={draft}>
       <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
         <path d="M5 3h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H8l-5 3v-4a3 3 0 0 1-1-2V6a3 3 0 0 1 3-3Z"/><path d="M6 8h8M6 11h5"/>
@@ -129,10 +164,12 @@ export function QuestFocus({locale, Button='button', rows, goal, toggle, selecte
         aria-expanded={expanded} onClick={()=>expand(!expanded)}>
         {list} <b>{count}/{rows.length}</b><Caret open={expanded}/>
       </Button>}
-      {active && (detail || children) && <Button type="button" className="qf-fold" aria-expanded={show}
+      {!playing && active && canDetail && <Button type="button" className="qf-fold" aria-expanded={show}
         onClick={()=>setDetails(show?'':active.id)}>{more}<Caret open={show}/></Button>}
     </div>
     {active && show && <div className="qf-detail">
+      {playing && title && <b>{title}</b>}
+      {playing && active.action && ![active.text,active.sub,detail,active.quote].includes(active.action) && <p>{active.action}</p>}
       {detail && <p>{detail}</p>}
       {children}
     </div>}
@@ -160,7 +197,7 @@ export const focusCss = `
 .qf-track i{height:3px;flex:1;background:#4a455e}
 .qf-track i[data-status=active]{background:linear-gradient(to right,#f9d08d 0 6px,#756788 6px)}
 .qf-track i[data-status=done]{background:#83dac3}
-.qf-card button,button.qf-area,.qf-static{box-sizing:border-box;display:flex!important;gap:10px;align-items:flex-start;text-align:left!important;white-space:normal!important;line-height:1.35!important;color:#faf9ff!important;min-width:0!important;min-height:0!important;height:auto!important;box-shadow:none!important;background:none!important;border:none!important;border-radius:9px!important;cursor:pointer;font-family:inherit}
+.qf-card button:not(:where(.qc-spotlight *)),button.qf-area,.qf-static{box-sizing:border-box;display:flex!important;gap:10px;align-items:flex-start;text-align:left!important;white-space:normal!important;line-height:1.35!important;color:#faf9ff!important;min-width:0!important;min-height:0!important;height:auto!important;box-shadow:none!important;background:none!important;border:none!important;border-radius:9px!important;cursor:pointer;font-family:inherit}
 .qf-card button:is(:hover,:focus-visible,.gpfocus),button.qf-area:is(:hover,:focus-visible,.gpfocus),.qf-card button[data-selected]{background:#bba5ff1a!important}
 .qf-card button:is(:focus-visible,.gpfocus),button.qf-area:is(:focus-visible,.gpfocus){outline:2px solid #d4c5ff!important;outline-offset:-2px}
 .qf-card .qf-primary,.qf-static{width:100%!important;padding:14px 13px 13px!important}
@@ -206,4 +243,74 @@ button.qf-shot[aria-pressed=true]{cursor:zoom-out}
 .qf-area svg{flex:none;color:#bea6fd}
 .qf-area>span{flex:1;min-width:0}
 .qf-area small{margin-top:1px;color:#b6afc9!important}
+/* Playing. Only reserve the portrait when the item passed the area's
+   exact-match, hidden and collected checks. A missing image still gets its symbol. */
+.qf-card[data-playing]{
+ --portrait:68px; --ink:#f9f6ed; --sand:#efd097; --rule:#ffffff20;
+ padding:15px 13px 0; color:var(--ink); border:1px solid #af956457;
+ border-radius:16px; background:linear-gradient(135deg,#272b29,#1a2024 75%); box-shadow:none;
+}
+.qf-card[data-playing][data-complete]{padding:0;background:#1a302b;border-color:#537968}
+.qf-card[data-playing][data-complete] .qf-banner{min-height:0;padding:12px 14px;background:none}
+.qf-card[data-playing][data-complete] .qf-banner svg{display:none}
+.qf-line,.qf-score,.qf-eyebrow,.qf-actions{display:flex;align-items:center;gap:8px;min-width:0}
+.qf-line{justify-content:space-between;margin-bottom:14px}
+.qf-eyebrow{color:#efd097;letter-spacing:.12em;text-transform:uppercase;font:700 10px/1.36 QCInter,system-ui,sans-serif}
+.qf-eyebrow>span{font-size:17px;line-height:1}
+.qf-score{flex:none;font:550 12px/1.2 QCInter,system-ui,sans-serif;gap:3px;color:#d5dee1}
+.qf-score i{width:10px;height:4px;border-radius:2px;background:#515b5e}
+.qf-score i:last-of-type{margin-right:4px}
+.qf-score i[data-status=done]{background:#9fe1c3}
+.qf-score i[data-status=active]{background:#efd097}
+.qf-face{position:relative;margin-bottom:12px}
+.qf-summary{display:flex;justify-content:center;flex-direction:column;gap:6px;min-width:0}
+.qf-summary strong{font:500 21px/1.23 QCLora,Georgia,serif;letter-spacing:-.025em;color:#fffaf0;text-wrap:pretty}
+.qf-summary small{font-size:13px;line-height:1.46;color:#efd097}
+.qf-face:has(.qc-spotlight) .qf-summary{min-height:var(--portrait);padding-left:calc(var(--portrait) + 12px)}
+.qf-face :is(.qc-spotlight,.qc-pick,.qc-facts,.qc-spotlight .qc-facts-txt){position:static;background:none;border:none;padding:0;margin:0;box-shadow:none;overflow:visible}
+.qf-face .qc-spotlight :is(.qc-pick-main,.qc-facts-row){
+  position:static!important;display:block!important;width:100%!important;min-width:0!important;
+  padding:0!important;margin:0!important;height:auto!important;min-height:0!important;overflow:visible!important;
+  background:none!important;box-shadow:none!important;border:0!important;white-space:normal!important;
+  text-align:left!important;color:inherit!important;transform:none!important;filter:none!important;contain:none!important
+}
+.qf-face .qc-spotlight :is(.qc-pick-main,.qc-facts-row):focus-visible{outline:2px solid #efd097!important;outline-offset:2px}
+.qf-face .qc-spotlight :is(.qc-pick-art,.qc-good-icon){
+  box-sizing:border-box;position:absolute;top:0;left:0;width:var(--portrait);height:var(--portrait);
+  border-radius:13px;border:1px solid #76947780;background:radial-gradient(ellipse,#426352,#1a2926 80%);
+  display:grid;place-items:center;overflow:hidden
+}
+.qf-face .qc-spotlight :is(.qc-pick-art,.qc-good-icon) img{width:95%;height:95%;object-fit:contain}
+.qf-face .qc-spotlight :is(.qc-pick-art,.qc-good-icon):after{content:'↗';position:absolute;bottom:0;right:3px;font:12px/1.45 system-ui;color:#fffce7}
+.qf-face .qc-spotlight :is(button:hover,button:focus-visible,button.gpfocus) :is(.qc-pick-art,.qc-good-icon){outline:2px solid #ffdfa7;outline-offset:1px}
+.qf-face .qc-spotlight :is(.qc-good-summary,.qc-pick-effect,.qc-pick-warning,.qc-facts-warn){
+  margin:9px 0 0;line-height:1.45;white-space:normal;overflow-wrap:anywhere;font-size:13px;text-align:left
+}
+.qf-face .qc-spotlight :is(.qc-good-summary,.qc-pick-effect){font-weight:450;color:#edf1ed}
+.qf-face .qc-spotlight :is(.qc-pick-warning,.qc-facts-warn){display:block;font-size:12px;color:#ffdc99}
+.qf-face .qc-pick-main>svg,.qf-face .qc-pick-place{display:none}
+.qf-sr,.qf-face .qc-pick-copy,.qf-face .qc-facts-line{position:absolute!important;width:1px!important;height:1px!important;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.qf-card[data-detail] .qf-face :is(.qc-pick-copy,.qc-facts-line){position:static!important;display:block;width:auto!important;height:auto!important;clip-path:none;white-space:normal;margin-top:10px}
+.qf-card[data-playing]:not([data-detail]) .qf-face .qc-pick-actions{display:none}
+.qf-card[data-playing] .qf-actions{align-items:stretch;margin:10px 0;flex-wrap:wrap;gap:8px}
+.qf-card[data-playing] .qf-actions button{
+ flex:1 1 84px;width:auto!important;justify-content:center;align-items:center;text-align:center!important;
+ padding:9px 5px!important;min-height:40px!important;font:620 13px/1.32 QCInter,system-ui,sans-serif;
+ border-radius:11px!important;gap:5px;overflow-wrap:anywhere;white-space:normal!important
+}
+.qf-card[data-playing] button.qf-primary{color:#211a10!important;background:linear-gradient(#f7dba7,#e9c485)!important}
+.qf-card[data-playing] button.qf-directions{border:1px solid #495256!important;background:#ffffff03!important}
+.qf-card[data-playing] button.qf-help{margin:6px 0 8px!important;width:100%!important;background:transparent!important;color:#bad6de!important;font-size:13px!important}
+.qf-card[data-playing] .qf-bar{margin:0}
+.qf-card[data-playing] .qf-bar button.qf-fold{flex:1;align-items:center;font-size:13px!important;gap:7px;padding:12px 7px!important}
+.qf-card[data-playing] .qf-fold svg{margin-left:auto}
+.qf-card[data-playing] :is(.qf-detail,.qf-hint,.qf-quote,.qf-copy small){color:#cdd7db}
+.qf-card[data-playing] :is(.qf-detail,.qf-list){margin:0;padding-block:8px}
+.qf-card[data-playing] .qf-box{border-color:#edcf9a}
+.qf-card[data-playing] .qf-meet{margin:10px 0;color:var(--sand)}
+.qf-card[data-playing] .qf-actions button:hover{border-color:#f3d499!important;box-shadow:0 0 0 1px #f3d499!important}
+.qf-card[data-playing] button:is(.gpfocus,:focus-visible),button.qf-area:is(.gpfocus,:focus-visible){outline:2px solid #ffdfac!important;outline-offset:1px}
+button.qf-area.qf-playing{color:#f2f4f0!important;background:#1a2125!important;border:1px solid #354045!important;align-items:center!important;border-radius:13px!important}
+button.qf-area.qf-playing>svg{color:#b0cfda}
+button.qf-area.qf-playing small{color:#bbc8cb}
 `;

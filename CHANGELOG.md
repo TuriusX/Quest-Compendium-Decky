@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+- See the current step, item picture, effect and directions together in Quick Access. Use the gold Q for the full Quest Log.
+- Speak or type from the same row. Switch between the latest answer and your current step without losing your progress.
+- The new layout uses local scene art and fonts. Answer pictures share the Quest Log’s retry when Steam cannot load an item icon.
+
 ## 1.1.0
 - Open the gold Q and scan Phone companion to follow your game on your phone. Link the same account to sync steps and answers while Quick Access is open.
 - Ask about a screenshot to see a highlighted target when identifiable. Select the picture for a close-up or step through a numbered puzzle.

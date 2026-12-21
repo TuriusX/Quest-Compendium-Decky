@@ -20,7 +20,7 @@ export function QuestLog({
   turn,
   turnIndex,
   people,
-  busy,change,
+  busy,change,item,detailMedia,
   onNextTurn,
   nextTurnDisabled,
   ask,
@@ -31,6 +31,8 @@ export function QuestLog({
   people?:LocalPerson[];
   change:(turn:Turn,index:number,done:boolean)=>void;
   busy:boolean;
+  item?:React.ReactNode;
+  detailMedia?:React.ReactNode;
   onNextTurn?: () => void;
   nextTurnDisabled?: boolean;
 }) {
@@ -45,11 +47,11 @@ export function QuestLog({
   return (
     <Focusable className="qc-pts qc-focus-log" flow-children="vertical">
       {leading && <div className="qc-note" style={{color:"#f6d399"}}>⚠ {steps[0].text}</div>}
-      <QuestFocus locale={getLocale()} people={people} Button={DialogButton} rows={rows}
+      <QuestFocus playing item={item} locale={getLocale()} people={people} Button={DialogButton} rows={rows}
         heading={turn.combat?t("log.battle"):undefined}
         goal={turn.title || rows[0].text} complete={!current}
         toggle={s=>{if(!busy&&getChat().history[turnIndex]===turn){change(turn,Number(s.id),!s.done);toggleStep(turnIndex,Number(s.id));}}}
-        expanded={expanded} expand={setExpanded} context={!turn.combat} ask={ask}/>
+        expanded={expanded} expand={setExpanded} context={!turn.combat} ask={ask}>{detailMedia}</QuestFocus>
       {!leading && current && warning && (turn.combat || rows.length===1 || expanded) && <div className="qc-note" style={{color:"#f6d399"}}>⚠ {warning.label || warning.text}</div>}
       {/* Looks done (Nov 20 2026): a later screenshot showed this step finished. Offered, never removed by itself. */}
       {turn.looksDone !== undefined && current?.id===String(turn.looksDone) && steps[turn.looksDone] && (

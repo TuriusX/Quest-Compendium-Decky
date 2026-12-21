@@ -1,3 +1,4 @@
+import { playingLabels } from "../playing";
 import { UpdateNotice } from "./UpdateNotice";
 import { checkSoon, useUpdate } from "../update";
 import {editFor} from "../companion";
@@ -46,6 +47,7 @@ import { agoText, recapFrom, recapShowing, RECAP_GAP_MS, setRecapShowing } from 
 import { ThemeStyle } from "../theme";
 import { AnswerBlocks } from "./AnswerBlocks";
 import { TargetShot } from "./TargetShot";
+import { sameStepIcon } from "../focusItem";
 import { focusMedia } from "../focusMedia";
 import { checkAnswerMarkers, isChecking } from "../markerCheck";
 import { ReportedNote } from "./ReportAnswer";
@@ -543,6 +545,15 @@ export function QuickAccessPanel() {
 
   const last = lastAnswerTurn(chat);
   const answer = last?.turn.text ?? null;
+  // Reading is a view of the existing turn, never a second copy of its history.
+  // A newly received answer always wins. Reopening Quick Access resumes the task.
+  const [reading,setReading]=useState(false);
+  useEffect(()=>{
+    if (!qamVisible) setReading(false);
+    else if (chat.freshAnswer) setReading(true);
+  },[qamVisible,chat.freshAnswer]);
+  useEffect(()=>setReading(false),[chat.gameKey]);
+  const [typeLabel,latestLabel,currentLabel,signLabel]=playingLabels[getLocale()];
   const marked = lastMarkedAnswer(chat);
   const asked = lastQuestion(chat);
   const earlier = Math.max(0, chat.history.filter((turn) => turn.role === "user").length - 1);
@@ -559,7 +570,8 @@ export function QuickAccessPanel() {
   const collected = null;
   const nextTopUp = questionsLine(chat.quota, t, Date.now()) ? TOPUP : null;
   // (The questions left are in the chip; the countdown shows when they run out.)
-  const subParts = (game ? [last?.turn.place || t("card.askScreen"), last?.turn.place ? last?.turn.story : null, collected] : [t("card.askAnything"), collected])
+  const here = game && !game.ask && game.key===chat.gameKey ? last?.turn.place || lastPlace(game.name) : null;
+  const subParts = (game ? [here || t("card.askScreen"), last?.turn.place ? last?.turn.story : null, collected] : [t("card.askAnything"), collected])
     .filter((s): s is string => !!s);
   // The quest log (opened with the Q): the latest answer that has one.
   const logTurn = focusedTurn(chat.history);
@@ -592,10 +604,15 @@ export function QuickAccessPanel() {
   useEffect(() => setMoreOpen(false), [chat.gameKey, firstAsk]);
 
   // ---- Header: the game, where you are, and the questions left (one card, two lines) ----
+  const canReadStep = !!(ONE_TAB && tab==="companion" && qamVisible && logTurn?.current && answer
+    && !chat.busy && !chat.error && !chat.pending && !last?.turn.collapsed
+    && !chat.notice && !chat.screenshotNote && !chat.limitReached);
+  const showStep = canReadStep && !chat.freshAnswer && !reading;
   const header = (
     <PanelSectionRow>
       <div className="qc-head">
-        <GameArt game={game} />
+        <div className="qc-landscape" data-reading={tab==="companion" && !showStep && showAnswerSection ? "" : undefined} data-place={here ? "" : undefined}>
+        {qamVisible && <GameArt key={game?.key} game={game} place={here} />}
         <div className="qc-head-text">
           <div className="qc-head-game">{game?.ask ? t("game.whichGame") : game ? game.name : t("card.noGame")}</div>
           <div className="qc-head-sub">
@@ -606,6 +623,7 @@ export function QuickAccessPanel() {
               </span>
             ))}
           </div>
+        </div>
         </div>
         <Focusable className="qc-head-actions" flow-children="horizontal">
           <DialogButton className="qc-log-toggle" aria-label={t("tab.log")} aria-expanded={tab === "log"}
@@ -619,6 +637,11 @@ export function QuickAccessPanel() {
             {tab === "talk" && talkState.left !== null ? t("talkt.chip", { n: talkState.left }) : !q ? t("card.checking") : t("status.left", { n: leftN ?? "?" })}
             <span className="qc-chip-caret" aria-hidden="true">{showSub ? "▾" : "▸"}</span>
           </DialogButton>
+          {ps && !ps.linked ? (
+            <DialogButton className="qc-cta" aria-label={t("signin.both")} onClick={() => setShowLink(v=>!v)} aria-expanded={showLink}>{signLabel}</DialogButton>
+          ) : ps?.linked && q && !q.isPremium ? (
+            <DialogButton className="qc-cta" onClick={() => setShowSub(v=>!v)} aria-expanded={showSub}>{t("premium.subscribe")}</DialogButton>
+          ) : null}
         </Focusable>
       </div>
     </PanelSectionRow>
@@ -826,11 +849,19 @@ export function QuickAccessPanel() {
   );
   // Speak sits at the top of Ask, purple (owner, Dec 4 2026: "The speak button there should also always be on top so
   // players can see it and not be grey but purple so it stands out").
+  const typeButton = (
+    <DialogButton className="qc-sug qc-sug-type" disabled={chat.busy || !ps}
+      aria-label={answer ? t("ask.typeFollowup") : t("ask.typeBtn")}
+      onClick={() => openTyping({ title: t("ask.typeTitle"), label: answer ? t("ask.followup") : t("ask.typeLabel"), sendLabel: t("ask.button"), onSend: (text) => void submit(text) })}>
+      <FaKeyboard className="qc-sug-icon" aria-hidden="true" />
+      <span>{typeLabel}</span>
+    </DialogButton>
+  );
   const speakRow = (
     <PanelSection>
-      {canTalk && (
-        <PanelSectionRow>
-          <DialogButton
+      <PanelSectionRow>
+        <Focusable className="qc-play-controls" flow-children="horizontal">
+          {canTalk && <DialogButton
             disabled={chat.busy || !ps}
             onButtonDown={(e: any) => {
               if (e?.detail?.button !== GamepadButton.OK) return;
@@ -859,10 +890,11 @@ export function QuickAccessPanel() {
               <span className="qc-speak-big">{talking ? t("talk.listening") : t("talk.button")}</span>
               {!showAnswerSection && !talking && <span className="qc-speak-sub">{t("talkt.pressSub")}</span>}
             </span>
-          </DialogButton>
+          </DialogButton>}
+          {typeButton}
+        </Focusable>
           {talkError && <div className="qc-note qc-muted" style={{ marginTop: 4 }}>{talkError}</div>}
-        </PanelSectionRow>
-      )}
+      </PanelSectionRow>
     </PanelSection>
   );
   const composer = (
@@ -875,12 +907,7 @@ export function QuickAccessPanel() {
         </PanelSectionRow>
       )}
       {/* Typing in its own dialog (Dec 1 2026: letters typed on the touch keyboard went missing in the panel). */}
-      <PanelSectionRow>
-        <DialogButton className="qc-sug qc-sug-type" disabled={chat.busy || !ps} onClick={() => openTyping({ title: t("ask.typeTitle"), label: answer ? t("ask.followup") : t("ask.typeLabel"), sendLabel: t("ask.button"), onSend: (text) => void submit(text) })}>
-          <FaKeyboard className="qc-sug-icon" aria-hidden="true" />
-          <span className="qc-sug-text">{answer ? t("ask.typeFollowup") : t("ask.typeBtn")}</span>
-        </DialogButton>
-      </PanelSectionRow>
+      {!ONE_TAB && tab==="talk" && <PanelSectionRow>{typeButton}</PanelSectionRow>}
     </PanelSection>
   );
 
@@ -955,34 +982,39 @@ export function QuickAccessPanel() {
   useEffect(()=>setAreaOpen(false),[areaLog.at,chat.gameKey,logTurn?.turn.visualId,logTurn?.turn.at,tab]);
   const focusText = logTurn?.current ? logTurn.current.text+' '+(logTurn.current.detail||'') : '';
   const currentStep=logTurn?.current ? logTurn.turn.steps?.[Number(logTurn.current.id)] : undefined;
-  const icon=useStepIcon(!!(qamVisible && tab==="log" && !areaOpen && game && !game.ask),
+  const showingLog=qamVisible && (showStep || tab==="log");
+  const icon=useStepIcon(!!(showingLog && !areaOpen && game && !game.ask),
     JSON.stringify([chat.gameKey,logTurn?.turn.visualId,logTurn?.current?.id]),game?.name||"",game?.appId||0,
     currentStep?.pick,areaLog.facts?.worth?.gear,stepIcon);
   const currentGear=actionGear(currentStep,areaLog.facts?.worth?.gear||[],icon?.card);
-  const focusedItem=qamVisible && tab==="log" && game && !areaOpen && logTurn?.current && <DeckFacts key={areaLog.at+logTurn.current.id} scope={game.key} {...areaLog} focusStep={currentStep?.text || focusText}
+  const focusedItem=showingLog && game && !areaOpen && logTurn?.current && <DeckFacts key={areaLog.at+logTurn.current.id} scope={game.key} {...areaLog} focusStep={currentStep?.text || focusText}
         facts={{ok:true,key:areaLog.facts?.key||icon?.key,slug:areaLog.facts?.slug||"action",
           worth:{gear:currentGear,people:[],quests:[],todo:[]}}}/>;
+  let iconInDetails=false;
   const media = (()=>{
-    if (!qamVisible || tab!=="log" || !logTurn?.current || areaOpen) return null;
+    if (!showingLog || !logTurn?.current || areaOpen) return null;
     const {turn,index,current}=logTurn;
     const currentVisual=actionVisual(turn.visual,turn.steps,Number(current.id));
     const picked=focusMedia(focusText,{...turn,visual:currentVisual},isChecking(turn.checkId)?undefined:turn.shot,turn.steps?.filter(s=>s.kind!=="warning").length===1);
     const key=JSON.stringify([turn.visualId,turn.at,index,current.id]);
     if (picked?.kind==="spot") return <TargetShot key={key} Button={DialogButton} src={picked.shot} point={picked.point} alt={t("shot.alt")}/>;
     if (picked?.kind==="drawn" && turn.drawn) return <DeckDrawn key={key} drawn={turn.drawn} onWrong={()=>{if(getChat().history[index]?.drawn===turn.drawn) hideDrawn(index)}}/>;
+    iconInDetails = picked?.kind==="visual" && currentVisual?.kind==="picture"
+      && sameStepIcon(currentStep?.text || focusText,currentGear,currentVisual.url);
     if (picked?.kind==="visual" && currentVisual) return <>
-      {currentVisual.kind==="video" && besideVideo(currentStep,currentGear) && focusedItem}
       <DeckVisual key={key} compact={currentVisual.kind==="video"} visual={currentVisual}
       visualRef={turn.visualRef} onWrong={()=>{if(getChat().history[index]?.visual===turn.visual) hideVisual(index)}}/></>;
     return null;
   })();
+  const beside = currentStep && logTurn && actionVisual(logTurn.turn.visual,logTurn.turn.steps,Number(logTurn.current?.id))?.kind==="video"
+    && besideVideo(currentStep,currentGear);
   const logTab = (
     <PanelSection>
       <style>{focusCss}</style>
-      <CompanionStatus status={sync.status}/>
+      {tab==="log" && <CompanionStatus status={sync.status}/>}
       {logTurn ? (
         <PanelSectionRow>
-          <QuestLog busy={chat.busy} change={sync.change} people={areaLog.facts?.worth?.people} ask={initial=>openTyping({initial,title:t("ask.typeTitle"),label:t("ask.followup"),sendLabel:t("ask.button"),
+          <QuestLog detailMedia={iconInDetails ? media : undefined} item={!media || beside || iconInDetails ? focusedItem : null} busy={chat.busy} change={sync.change} people={areaLog.facts?.worth?.people} ask={initial=>openTyping({initial,title:t("ask.typeTitle"),label:t("ask.followup"),sendLabel:t("ask.button"),
             onSend:text=>{setTab("companion");void submit(text);}})} key={`${chat.gameKey}:${logTurn.turn.visualId || logTurn.index}`} turn={logTurn.turn} turnIndex={logTurn.index} onNextTurn={canNextTurn ? nextTurn : undefined} nextTurnDisabled={chat.busy || !ps} />
         </PanelSectionRow>
       ) : (
@@ -990,10 +1022,9 @@ export function QuickAccessPanel() {
           <div className="qc-empty">{t("log.empty")}</div>
         </PanelSectionRow>
       )}
-      {media && <PanelSectionRow>{media}</PanelSectionRow>}
-      {!media && focusedItem}
+      {media && !iconInDetails && <PanelSectionRow>{media}</PanelSectionRow>}
       {game && (areaLog.facts || areaLog.finding || (!game.ask && game.appId>0)) && <PanelSectionRow>
-        <AreaButton Button={DialogButton} locale={getLocale()} open={areaOpen} place={lastPlace(game.name) || undefined} toggle={()=>setAreaOpen(!areaOpen)}/>
+        <AreaButton playing Button={DialogButton} locale={getLocale()} open={areaOpen} place={lastPlace(game.name) || undefined} toggle={()=>setAreaOpen(!areaOpen)}/>
       </PanelSectionRow>}
       {game && areaOpen && <DeckFacts key={areaLog.at} scope={game.key} {...areaLog} />}
       {!logTurn?.current && <PanelSectionRow>
@@ -1018,16 +1049,7 @@ export function QuickAccessPanel() {
       <PanelSection>
         {header}
         {/* Front and center (owner, Dec 4 2026: "Guests need front and center on all apps a button to sign up and sign in
-            and people who have signed in and not subscribed need a subscribe button"): right under the game's name. */}
-        {ps && !ps.linked ? (
-          <PanelSectionRow>
-            <DialogButton className="qc-cta" onClick={() => setShowLink((v) => !v)} aria-expanded={showLink}>{t("signin.both")}</DialogButton>
-          </PanelSectionRow>
-        ) : ps?.linked && q && !q.isPremium ? (
-          <PanelSectionRow>
-            <DialogButton className="qc-cta" onClick={() => setShowSub((v) => !v)} aria-expanded={showSub}>✦ {t("premium.subscribe")}</DialogButton>
-          </PanelSectionRow>
-        ) : null}
+            and people who have signed in and not subscribed need a subscribe button"): beside the Q in the header. */}
         {showLink && ps && !ps.linked && (
           <LinkView
             autoStart
@@ -1110,6 +1132,11 @@ export function QuickAccessPanel() {
           {/* A new answer scrolls here: Speak stays in view with the answer under it (owner, Dec 4 2026). */}
           <div ref={answerTop} />
           {speakRow}
+          {canReadStep &&
+            <PanelSectionRow><DialogButton className="qc-play-switch" aria-expanded={!showStep} onClick={()=>setReading(showStep)}>
+              <span>{showStep ? latestLabel : currentLabel}</span><FaChevronRight size={11}/>
+            </DialogButton></PanelSectionRow>}
+          {showStep && logTab}
           {ps && <PanelSectionRow>
             <Focusable flow-children="horizontal" className="qc-reader-row qc-voice">
               {(["standard", "roleplay"] as const).map(mode => (
@@ -1145,12 +1172,12 @@ export function QuickAccessPanel() {
                 </div>
               </PanelSectionRow>
             )}
-            {answerRows}
+            {!showStep && answerRows}
           </PanelSection>
 
           {composer}
 
-          {(!!areaLog.facts?.worth || !!logTurn) && (
+          {!showStep && !logTurn?.current && (!!areaLog.facts?.worth || !!logTurn) && (
             <PanelSectionRow>
               <DialogButton className="qc-sug" onClick={() => setTab("log")}>
                 <span className="qc-sug-text">{t("tab.log")}</span>

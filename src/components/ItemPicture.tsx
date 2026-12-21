@@ -22,7 +22,9 @@ function recover(hash:string) {
   return request;
 }
 
-export function ItemPicture({src,name,large=false}:{src?:string;name:string;large?:boolean}) {
+/** Also used by the compact answer and full-screen picture viewer. Only
+ * existing wiki-pic IDs may use the plugin retry. Never proxy arbitrary URLs. */
+export function ItemPicture({src,name,large=false,visualClass}:{src?:string;name:string;large?:boolean;visualClass?:string}) {
   const hash=src?.match(/\/api\/wiki-pic\/([a-f0-9]{24,40})$/)?.[1];
   const [retry, setRetry]=useState(false);
   const [failed, setFailed]=useState(false);
@@ -35,7 +37,10 @@ export function ItemPicture({src,name,large=false}:{src?:string;name:string;larg
     });
     return ()=>{live=false};
   },[retry,hash,backup,failed]);
-  if(!src || failed || (retry && !backup)) return large ? null : <PickSymbol name={name}/>;
-  return <img className={large?"qc-card-pic":undefined} src={backup || src} alt={large?name:""}
+  if(!src || failed || (retry && !backup)) {
+    if (visualClass) return <span className="qc-pic-caption">{name}</span>;
+    return large ? null : <PickSymbol name={name}/>;
+  }
+  return <img className={visualClass ?? (large?"qc-card-pic":undefined)} src={backup || src} alt={large?name:""}
     onError={()=>{if(backup || !hash) setFailed(true);else setRetry(true)}}/>;
 }

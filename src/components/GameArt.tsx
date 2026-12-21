@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { localScene, playingAssets } from "../playing";
 import { gameArt } from "../api";
 import type { RunningGame } from "../running";
 
@@ -49,27 +50,30 @@ function namePictures(name: string): Promise<string[]> {
   return byName.get(k)!;
 }
 
-export function GameArt({ game }: { game: RunningGame | null }) {
+export function GameArt({ game, place }: { game: RunningGame | null; place?: string|null }) {
+  const scene = game && !game.ask ? localScene(game.appId,game.name,place) : undefined;
+  const [failed,setFailed]=useState<string>();
+  const local = scene && scene!==failed ? scene : undefined;
   const [list, setList] = useState<string[]>([]);
   const [i, setI] = useState(0);
   const key = game?.ask ? "" : game?.key || "";
   useEffect(() => {
     let alive = true;
     setI(0);
-    if (!game || game.ask || !game.name) { setList([]); return; }
+    if (local || !game || game.ask || !game.name) { setList([]); return; }
     if (game.appId > 0 && game.appId < STEAM_MAX) { setList(steamPictures(game.appId)); return; }
     setList([]);
     namePictures(game.name).then((l) => alive && setList(l));
     return () => {
       alive = false;
     };
-  }, [key, game?.name]);
+  }, [key, game?.name,local]);
+  if (local) return <img className="qc-scene" key={local} src={playingAssets+local} alt="" onError={()=>setFailed(local)}/>;
   const src = list[i];
   if (!src) return null;
-  // The picture, and the same picture soft and blurred behind the card.
+  // A single static image. Keep custom artwork and the library fallback.
   return (
     <>
-      <div className="qc-head-bg" style={{ backgroundImage: `url("${src}")` }} aria-hidden="true" />
       <img className="qc-head-art" src={src} alt="" onError={() => setI((n) => n + 1)} />
     </>
   );

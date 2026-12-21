@@ -55,3 +55,23 @@ assert.equal(besideVideo(tasks[2],[real]),true);
 assert.equal(besideVideo(tasks[0],[real]),false);
 assert.equal(besideVideo(tasks[2],[{...real,card:{...real.card,picHidden:true}}]),false);
 assert.equal(besideVideo(tasks[2],earlier),false);
+
+// Playing folds only an identical same-step illustration into item details.
+import { sameStepIcon } from '../src/focusItem';
+const iconPath='/api/wiki-pic/0123456789abcdef0123456789abcdef';
+const ring={name:'Ring of Flinging',card:{pic:iconPath}};
+const buy='Buy the Ring of Flinging';
+assert.equal(sameStepIcon(buy,[ring],'https://example.test'+iconPath),true);
+assert.equal(sameStepIcon('Buy a torch',[ring],iconPath),false);
+assert.equal(sameStepIcon(buy,[{...ring,elsewhere:true}],iconPath),false);
+assert.equal(sameStepIcon(buy,[ring],iconPath.slice(0,-1)+'0'),false);
+assert.equal(sameStepIcon(buy,[{...ring,card:{...ring.card,picHidden:true}}],iconPath),false);
+assert.equal(sameStepIcon(buy,[ring],'https://example.test/ring.webp'),false);
+
+import {localScene,playingLabels} from '../src/playing';
+assert.equal(localScene(1086940,'BG3','The Hollow'),'hollow.webp');
+assert.equal(localScene(1245620,'ELDEN RING','Limgrave'),'er.webp');
+assert.equal(localScene(1245620,'ELDEN RING','The Hollow'),undefined);
+assert.equal(localScene(0,'Unlisted game','The Hollow'),undefined);
+assert.equal(localScene(1086940,'BG3','constructor'),undefined);
+assert.equal(Object.values(playingLabels).length,9);

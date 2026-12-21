@@ -9,7 +9,11 @@ import json, os, sys, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = ["dist/index.js", "main.py", "plugin.json", "package.json", "LICENSE", "README.md"]
-FILES += ["dist/assets/er.webp", "dist/assets/rosymorn-monastery.webp"]
+# Package only the local art, fonts and licenses tracked by this build.
+FILES += ["dist/assets/" + name
+          for folder in ("examples", "playing")
+          for name in sorted(os.listdir(os.path.join(ROOT, "src", folder)))
+          if name.endswith((".webp", ".woff2", "-license.txt"))]
 FOLDER = "Quest Compendium"
 
 missing = [f for f in FILES if not os.path.isfile(os.path.join(ROOT, f))]

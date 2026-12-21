@@ -1,3 +1,4 @@
+import { ItemPicture } from "./ItemPicture";
 import { DialogButton, Focusable, Navigation } from "@decky/ui";
 import { useT } from "../i18n";
 import { ThemeStyle } from "../theme";
@@ -29,7 +30,7 @@ export function PicturePage() {
       </Focusable>
       {p && (
         <div className="qc-pic-full">
-          <img src={p.url} alt={p.alt} />
+          <ItemPicture key={p.url} src={p.url} name={p.alt} visualClass="qc-view-picture" large/>
         </div>
       )}
     </div>
