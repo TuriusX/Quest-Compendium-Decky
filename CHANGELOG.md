@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.0
+- Choose from ten colors in Settings. Longer game titles wrap, and the phone companion link is in Account.
 - See the current step, item picture, effect and directions together in Quick Access. Use the gold Q for the full Quest Log.
 - Speak or type from the same row. Switch between the latest answer and your current step without losing your progress.
 - The new layout uses local scene art and fonts. Answer pictures share the Quest Log’s retry when Steam cannot load an item icon.

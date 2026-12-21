@@ -2,6 +2,20 @@ import assert from 'node:assert/strict';
 import { checkedSteps,focusedTurn } from '../src/logFocus';
 import type { Turn } from '../src/api';
 import { actionContext, actionGear, actionVisual, besideVideo, asksForAction, beforeChoice } from '../src/questAction';
+import { accents, choices, deckLabels, parseAccent } from '../src/playing';
+
+assert.equal(choices.length,10);
+for(const name of choices) {
+  assert.equal(parseAccent(name),name);
+  assert.match(accents[name],/^#[a-f0-9]{6}$/);
+}
+for(const invalid of [null,'unknown','constructor','__proto__']) assert.equal(parseAccent(invalid),'gold');
+assert.equal(Object.keys(deckLabels).length,9);
+for(const labels of Object.values(deckLabels)) {
+  assert.equal(labels.length,2+choices.length);
+  assert(labels.every(label=>label.trim().length>0));
+}
+
 const tasks=[
   {kind:'step',text:'Pick up the Check-in Key',pick:{name:'Check-in Key',kind:'progression' as const}},
   {kind:'warning',text:'Watch the charging enemy'},

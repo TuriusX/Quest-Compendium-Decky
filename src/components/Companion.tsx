@@ -64,14 +64,20 @@ const waiting={en:'Select a game',es:'Elige un juego',pt:'Escolha o jogo',de:'Sp
 const limited={en:'Answers only',es:'Solo respuestas',pt:'Só respostas',de:'Nur Antworten',fr:'Réponses seules',ru:'Только ответы',ja:'回答のみ',ko:'답변만',zh:'仅同步回答'};
 let qr='';
 export function CompanionStatus({status}:{status:number}){
+  // Keep attention on the task. Only surface sync problems and partial progress.
+  if (![3,4,6,8,9].includes(status)) return null;
+  const l=words[getLocale()]||words.en;
+  const detail=status===8?waiting[getLocale()]:status===9?limited[getLocale()]:l[status];
+  return <PanelSectionRow><div role="status" className="qc-sync-status">{l[0]} · {detail}</div></PanelSectionRow>;
+}
+export function CompanionLink(){
   const [open,set]=useState(false);
   const l=words[getLocale()]||words.en;
   if(open&&!qr){const q=qrcode(0,'M');q.addData('https://quest-compendium-890629309063.us-east1.run.app/?companion=1');q.make();qr=q.createDataURL(4,16)}
   return <PanelSectionRow>
     <div style={{width:'100%',minWidth:0}}>
     <DialogButton aria-expanded={open} style={{width:'100%',minWidth:0,fontSize:12,padding:'7px 9px',lineHeight:'16px',whiteSpace:'normal'}}
-      onClick={()=>set(!open)}><span style={{display:'flex',justifyContent:'space-between',flexWrap:'wrap',gap:'2px 6px'}}><span>{l[0]} {open?'▴':'▾'}</span>
-      <span style={{color:status===1?'#a5eed0':'#efd097'}}>{status===8?waiting[getLocale()]||waiting.en:status===9?limited[getLocale()]||limited.en:l[status]}</span></span></DialogButton>
+      onClick={()=>set(!open)}>{l[0]} {open?'▴':'▾'}</DialogButton>
     {open&&<div style={{display:'grid',justifyItems:'center',margin:'8px 0'}}>
       <img alt={l[0]} src={qr} style={{maxWidth:'100%',height:'auto',background:'white',imageRendering:'pixelated'}}/>
     </div>}

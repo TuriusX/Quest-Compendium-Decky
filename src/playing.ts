@@ -49,3 +49,27 @@ export function localScene(id:number, title:string, location?:string|null) {
   if((id===1245620 || key(title)==="eldenring") && (!location || area==="limgrave")) return "er.webp";
   return undefined;
 }
+
+// Device preference only. Do not send a theme to the game, backend or another account.
+export const accents = {
+  gold:"#efd097", amber:"#ffb56e", red:"#ff887f", pink:"#f5a5cd", purple:"#bb9bff",
+  blue:"#8db7ff", cyan:"#72dce3", luigi:"#90d9a5", masterchief:"#bccb92", silver:"#c4ced9",
+} as const;
+export type Accent = keyof typeof accents;
+export const choices = Object.keys(accents) as Accent[];
+export function parseAccent(value: string | null): Accent {
+  return value && Object.prototype.hasOwnProperty.call(accents,value) ? value as Accent : "gold";
+}
+
+// Index order follows choices. These are ordinary color names so they also fit at Deck text sizes.
+export const deckLabels = {
+  en:["Appearance","Help & updates","Gold","Amber","Red","Pink","Violet","Blue","Cyan","Green","Olive","Silver"],
+  es:["Apariencia","Ayuda y actualizaciones","Oro","Ámbar","Rojo","Rosa","Violeta","Azul","Cian","Verde","Oliva","Plata"],
+  pt:["Aparência","Ajuda e atualizações","Ouro","Âmbar","Vermelho","Rosa","Violeta","Azul","Ciano","Verde","Oliva","Prata"],
+  de:["Darstellung","Hilfe und Updates","Gold","Bernstein","Rot","Rosa","Violett","Blau","Cyan","Grün","Oliv","Silber"],
+  fr:["Apparence","Aide et mises à jour","Or","Ambre","Rouge","Rose","Violet","Bleu","Cyan","Vert","Olive","Argent"],
+  ru:["Оформление","Помощь и обновления","Золотой","Янтарный","Красный","Розовый","Фиолетовый","Синий","Голубой","Зелёный","Оливковый","Серебро"],
+  ja:["外観","ヘルプと更新","ゴールド","琥珀色","赤","ピンク","紫","青","シアン","緑","オリーブ","シルバー"],
+  ko:["화면 설정","도움말 및 업데이트","금색","호박색","빨간색","분홍색","보라색","파란색","하늘색","녹색","올리브색","은색"],
+  zh:["外观","帮助与更新","金色","琥珀色","红色","粉色","紫色","蓝色","青色","绿色","橄榄色","银色"],
+};
