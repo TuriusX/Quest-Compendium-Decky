@@ -1050,7 +1050,10 @@ class AdBlocker:
 
         s["reader"] = asyncio.ensure_future(drain())
         self.sessions[tid] = s
-        await self._send(s, "Network.enable")
+        # Blocking needs Network on, but not its copies of every response: by default the page's process keeps them, about
+        # 190 MB more while a video streams (measured in Chromium, Dec 30 2026). Steam's browser has little to spare
+        # beside a game.
+        await self._send(s, "Network.enable", {"maxTotalBufferSize": 0, "maxResourceBufferSize": 0})
         await self._send(s, "Page.enable")
         await self._send(s, "Runtime.enable")
         # Pages loaded from now on get the CSS before their own scripts; the page already there gets it now.

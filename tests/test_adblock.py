@@ -44,6 +44,45 @@ pats = main.ad_block_patterns()
 check("every ad host is blocked with its subdomains", "*://*.doubleclick.net/*" in pats and "*://doubleclick.net/*" in pats and len(pats) == 2 * len(main.AD_HOSTS))
 
 
+# Watching a page mustn't make its process keep a copy of everything it loads (Dec 30 2026: a streaming video took about
+# 190 MB more with DevTools' own limits).
+class RecordingSocket:
+    closed = False
+
+    def __init__(self):
+        self.sent = []
+
+    async def send_str(self, text):
+        self.sent.append(json.loads(text))
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        raise StopAsyncIteration
+
+    async def close(self):
+        self.closed = True
+
+
+async def attach_calls(url):
+    ws = RecordingSocket()
+
+    class Http:
+        async def ws_connect(self, *_a, **_k):
+            return ws
+
+    b = main.AdBlocker()
+    b._http = Http()
+    await b._attach("t", "ws://page", url)
+    return ws.sent
+
+
+enables = [c["params"] for c in asyncio.run(attach_calls("https://www.youtube.com/watch?v=x")) if c["method"] == "Network.enable"]
+check("a watched page's process keeps no copies of what it loads (a video would fill it)",
+      enables == [{"maxTotalBufferSize": 0, "maxResourceBufferSize": 0}], str(enables))
+
+
 def browser_path():
     for p in (shutil.which("chromium"), shutil.which("chromium-browser"), shutil.which("google-chrome"),
               r"C:\Program Files\Google\Chrome\Application\chrome.exe",
