@@ -563,6 +563,8 @@ const en: Dict = {
   "video.play": "▶ Play",
   "video.pause": "❚❚ Pause",
   "video.steam": "Open in Steam's browser",
+  "video.stopped": "YouTube stopped the video at {time} (error {code}).",
+  "video.continue": "▶ Continue from {time}",
   "perf.title": "Performance check",
   "perf.button": "Measure for 5 seconds",
   "perf.running": "Measuring… leave it for 5 seconds",

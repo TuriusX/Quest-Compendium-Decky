@@ -6,6 +6,7 @@ import { ItemPicture } from "./ItemPicture";
 import { openPicture } from "./PicturePage";
 import { useT } from "../i18n";
 import { openVideo } from "./VideoPage";
+import { mmss } from "../videoWatch";
 
 /**
  * Visual answers on the Deck (owner, Nov 14 2026): the video or picture found for an answer, under it.
@@ -13,11 +14,6 @@ import { openVideo } from "./VideoPage";
  * Steam's own browser, full screen over the game (B returns to it); the other videos from the same search are rows below,
  * each opening the same way. A picture shows inline (with its wiki credit; none under the owner's own pictures).
  */
-const mmss = (s: number) => {
-  s = Math.max(0, Math.floor(s || 0));
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`;
-};
 // Videos play in the plugin's own player (VideoPage.tsx), with the answer's other videos.
 const KINDS = ["guide", "walkthrough", "quick", "cheese", "run"];
 
