@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+- Videos pick up where they left off. If YouTube cuts one off partway, it carries on from just before that moment by itself and shows YouTube's error number. If a video gets stuck, press Continue.
+- The guide browser uses less memory while pages are open.
+
 ## 1.2.0
 - Choose from ten colors in Settings. Longer game titles wrap, and the phone companion link is in Account.
 - See the current step, item picture, effect and directions together in Quick Access. Use the gold Q for the full Quest Log.
