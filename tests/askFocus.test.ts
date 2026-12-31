@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {collection,installments,needsArea,specificTitle,focusText} from '../src/askFocus';
+import {collection,installmentFor,installments,needsArea,specificTitle,focusText} from '../src/askFocus';
 const games=installments('FINAL FANTASY X/X-2 HD Remaster');
 assert.equal(specificTitle(games,'How do I heal in FFX-2?'),'Final Fantasy X-2');
 assert.equal(specificTitle(games,'FFXIV'),undefined);
@@ -10,4 +10,13 @@ assert.equal(needsArea(context),true);
 assert.equal(needsArea({...context,place:'Harbour'}),false);
 assert.equal(needsArea({...context,photo:true}),false);
 for(const lang of ['en','es','pt','fr','de','ru','zh','ja','ko'])assert.ok(Object.values(focusText(lang)).every(Boolean));
+// A collection with no game picked is asked as it is; picking one is a button, never a step before asking.
+const titles=installments('Mass Effect Legendary Edition',1328670);
+assert.equal(installmentFor({titles,question:'Best gear?'}),undefined);
+assert.equal(installmentFor({titles:installments('BioShock: The Collection'),question:'Best plasmid?'}),undefined);
+const first=installmentFor({titles,question:'Who can I romance in Mass Effect 2?',now:5});
+assert.deepEqual(first,{installment:'Mass Effect 2',fresh:true,since:5});
+assert.deepEqual(installmentFor({titles,question:'And Jack?',prior:first,now:9}),{installment:'Mass Effect 2',fresh:false,since:5});
+assert.deepEqual(installmentFor({titles,question:'Best gear?',picked:'Mass Effect 3',prior:first,now:9}),{installment:'Mass Effect 3',fresh:true,since:9});
+assert.deepEqual(installmentFor({titles,question:'Best gear?',picked:'Mass Effect 2',prior:first,now:9}),{installment:'Mass Effect 2',fresh:false,since:5});
 console.log('Decky question context OK');

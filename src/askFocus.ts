@@ -25,6 +25,16 @@ export function specificTitle(titles:string[],question:string) {
   });
   return matches.length===1?matches[0]:undefined;
 }
+/** The collection's game a question is for: named in it, else the one just picked, else the last question's. Undefined when
+ * nothing says so: the question is asked all the same, and the answer works it out (AGENTS.md: never a question
+ * instead of an answer). `since`: the conversation counts from there, so one game's questions aren't read as another's. */
+export type Installment = { installment:string; since:number };
+export function installmentFor(o:{titles:string[];question:string;retry?:string;picked?:string;prior?:Installment|null;now?:number}):(Installment&{fresh:boolean})|undefined {
+  const installment=o.retry||specificTitle(o.titles,o.question)||o.picked||o.prior?.installment;
+  if(!installment)return undefined;
+  const fresh=installment!==o.prior?.installment;
+  return {installment,fresh,since:fresh?o.now??Date.now():o.prior!.since};
+}
 export function needsArea(o:FocusInput) {
   if(o.quick==='after'||o.photo||o.place?.trim()||o.objective||o.voice)return false;
   return ['missable','gear','next','stuck','leave','here','fight','choice','keep'].includes(o.quick||'') ||

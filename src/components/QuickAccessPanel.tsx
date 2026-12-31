@@ -4,7 +4,7 @@ import { checkSoon, useUpdate } from "../update";
 import {editFor} from "../companion";
 import {Shot,validTargets} from "./PrecisionShot";
 import {CompanionStatus,useCompanion} from "./Companion";
-import {collection,installments,specificTitle,needsArea,focusText as contextLabels,type Focus} from "../askFocus";
+import {collection,installmentFor,installments,needsArea,focusText as contextLabels,type Focus,type Installment} from "../askFocus";
 import {
   ButtonItem,
   DialogButton,
@@ -133,6 +133,10 @@ function TopUp({ quota }: { quota: ReturnType<typeof getChat>["quota"] }) {
   return <>{questionsLine(quota, t, now)}</>;
 }
 
+
+// Which of a collection's games, by conversation: the one picked for the next question (null once it's asked) and the one
+// the last question was about. Kept here so a pick is still there after the menu closes.
+const collectionGames=new Map<string|null,{picked:string|null;askedFor:Installment|null}>();
 
 export function QuickAccessPanel() {
   const t = useT();
@@ -348,14 +352,18 @@ export function QuickAccessPanel() {
 
   type Options={shot?:boolean;quick?:QuickId;audio?:string;noChat?:boolean;focus?:Focus;failedShot?:boolean};
   const lastOptions=useRef<{key:string|null;q:string;opts:Options}|null>(null);
+  // titles: the "Which game?" button of a collection (no question waits for it); otherwise "Where are you now?".
   const [choice,setChoice]=useState<{key:string|null;q:string;opts:Options;titles?:string[];capture:boolean}|null>(null);
-  const [selected,selectTitle]=useState<{key:string|null;name:string;since:number}|null>(null);
+  const [,redraw]=useState(0);
+  const {picked,askedFor}=collectionGames.get(chat.gameKey)??{picked:null,askedFor:null};
+  const setCollectionGame=(key:string|null,picked:string|null,askedFor:Installment|null)=>{collectionGames.set(key,{picked,askedFor});redraw(n=>n+1);};
+  const installment=picked??askedFor?.installment;
   const labels=contextLabels(getLocale());
-  useEffect(()=>{setChoice(null);selectTitle(null);},[chat.gameKey]);
+  useEffect(()=>{setChoice(null);},[chat.gameKey]);
   const canFollow=!!chat.history.length && chat.history[chat.history.length-1].role==="assistant"
     && !!chat.history[chat.history.length-1].text?.trim()&&!chat.history[chat.history.length-1].chat
     && !chat.busy&&!chat.pending&&!chat.error&&!chat.limitReached
-    && (!collection(game?.name||"",Number(game?.appId))||selected?.key===chat.gameKey);
+    && (!picked||picked===askedFor?.installment);
   const submit = async (question:string,opts:Options={})=>{
     const q = question.trim();
     if (!q || getChat().busy || !ps) return;
@@ -371,14 +379,9 @@ export function QuickAccessPanel() {
     const appId=Number(liveGame?.appId);
     const capture=!!(ps.tools.gamescopectl&&running&&!opts.failedShot);
     const focus={...opts.focus};
-    if(collection(gameName,appId)){
-      const titles=installments(gameName,appId);
-      const prior=selected?.key===askedIn?selected:null;
-      focus.installment=focus.installment||specificTitle(titles,q)||prior?.name;
-      if(!focus.installment){setChoice({key:askedIn,q,opts,titles,capture});return;}
-      focus.fresh=prior?.name!==focus.installment;
-      focus.since=prior&&!focus.fresh?prior.since:Date.now();
-    }
+    // A collection with no game picked is asked as it is (as the desktop app since Dec 21 2026).
+    if(collection(gameName,appId))
+      Object.assign(focus,installmentFor({titles:installments(gameName,appId),question:q,retry:focus.installment,picked:picked||undefined,prior:askedFor}));
     const history=getChat().history.filter(m=>!focus.since||Number(m.at)>=focus.since);
     const placeNow=focus.area||(!focus.fresh&&!focus.generalAdvice&&liveGame?.name?lastPlace(liveGame.name):null);
     const objNow = sameContext ? focusedTurn(history) : null;
@@ -441,7 +444,7 @@ export function QuickAccessPanel() {
         patch.limitReached = true;
         patch.error = res.text ?? t("answer.limit");
       } else if (res.ok && res.text) {
-        if(focus.installment&&getChat().gameKey===askedIn)selectTitle({key:askedIn,name:focus.installment,since:focus.since!});
+        if(focus.installment)setCollectionGame(askedIn,null,{installment:focus.installment,since:focus.since!});
         if(focus.area&&liveGame?.name)rememberPlace(liveGame.name,focus.area);
         if (liveGame?.name) offerWorth(focus.installment||liveGame.name, res.worth);
         if (res.place?.name && liveGame?.name) rememberPlace(liveGame.name, res.place.name);
@@ -796,6 +799,7 @@ export function QuickAccessPanel() {
   // ---- The question box: quick questions, talk, type, Pro / Fast ----
   // Speak first, then the quick questions in one row ending in More..., then typing (owner, Nov 24 2026, Deck audit: on
   // a controller every row is a press; talking is the main way to ask on a Deck).
+  const pick=(name:string)=>{setChoice(null);setCollectionGame(chat.gameKey,name,askedFor);};
   const resume=(f:Focus,shot=false)=>{
     if(choice&&choice.key===getChat().gameKey)void submit(choice.q,{...choice.opts,shot,focus:{...choice.opts.focus,...f}});
   };
@@ -803,10 +807,10 @@ export function QuickAccessPanel() {
     <PanelSectionRow>
       <Focusable className="qc-suggest" flow-children="vertical">
         <strong>{choice.titles?labels.game:labels.where}</strong>
-        {choice.titles?.length ? choice.titles.map(name=><DialogButton key={name} className="qc-sug" onClick={()=>resume({installment:name})}>{name}</DialogButton>):
+        {choice.titles?.length ? choice.titles.map(name=><DialogButton key={name} className="qc-sug" onClick={()=>pick(name)}>{name}</DialogButton>):
           <DialogButton className="qc-sug" onClick={()=>openTyping({title:choice.titles?labels.game:labels.where,
             label:choice.titles?labels.game:labels.hint,sendLabel:t("ask.button"),onSend:text=>{
-              const v=text.trim().slice(0,80);if(v)resume(choice.titles?{installment:v}:{area:v});
+              const v=text.trim().slice(0,80);if(v){if(choice.titles)pick(v);else resume({area:v});}
             }})}>{choice.titles?labels.game:labels.hint}</DialogButton>}
         {!choice.titles&&choice.capture&&<DialogButton className="qc-sug" onClick={()=>resume({},true)}>{labels.photo}</DialogButton>}
         {!choice.titles&&<DialogButton className="qc-sug" onClick={()=>resume({generalAdvice:true})}>{labels.general}</DialogButton>}
@@ -819,7 +823,7 @@ export function QuickAccessPanel() {
           together buttons. The grey buttons especially seem amateurish"). */}
       <PanelSectionRow>
         <Focusable className="qc-suggest" flow-children="vertical">
-          {selected&&<DialogButton className="qc-sug" disabled={chat.busy} onClick={()=>selectTitle(null)}>{selected.name} ×</DialogButton>}
+          {installment&&<DialogButton className="qc-sug" disabled={chat.busy} onClick={()=>setCollectionGame(chat.gameKey,null,null)}>{installment} ×</DialogButton>}
           {firstAsk && <FirstAsk key={chat.gameKey} game={starterGame} noGame={!game} gameKey={chat.gameKey} ready={!!ps}
             more={moreOpen ? [...chips.shown.slice(starterGame ? 0 : 2), ...chips.extra] : []}
             onSend={(text, quick) => void submit(text, { quick })} />}
@@ -837,6 +841,13 @@ export function QuickAccessPanel() {
               <FaChevronRight className="qc-sug-go" aria-hidden="true" />
             </DialogButton>
           ))}
+          {/* A collection: say which game it is, if you like (under the questions: none of them waits for it). */}
+          {!installment && starterGame && collection(starterGame.name, starterGame.appId) && (
+            <DialogButton className="qc-sug" disabled={chat.busy || !ps}
+              onClick={() => setChoice({ key: chat.gameKey, q: "", opts: {}, titles: installments(starterGame.name, starterGame.appId), capture: false })}>
+              {labels.game}
+            </DialogButton>
+          )}
           {chips.extra.length > 0 && (
             <DialogButton className="qc-sug qc-sug-quiet" disabled={chat.busy || !ps} onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen}>
               <span className="qc-sug-text">{moreOpen ? t("more.less") : t("more.button")}</span>
