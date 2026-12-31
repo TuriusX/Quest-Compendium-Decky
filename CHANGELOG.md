@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.2
+- Signing in keeps your conversation. What you ask as a guest stays on your Deck after a restart, and your last 20 answers and checked-off steps move to your account when you link it.
+- With no game running, start one or ask about any game by naming it in your question.
+- Collections and trilogies are answered right away. Choose which game you're playing if you like, but you no longer have to.
+
 ## 1.2.1
 - Videos pick up where they left off. If YouTube cuts one off partway, it carries on from just before that moment by itself and shows YouTube's error number. If a video gets stuck, press Continue.
 - The guide browser uses less memory while pages are open.
