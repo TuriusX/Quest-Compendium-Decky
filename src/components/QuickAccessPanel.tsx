@@ -497,9 +497,9 @@ export function QuickAccessPanel() {
         }
         patch.history = keepRecentShots([...before, { role: "user", text: askedText, at: askedAt, mid: deckMid(answerTurn.visualId!) }, answerTurn]);
         // The account (linked Decks): this question and answer go to the game's space, so the desktop app and the web
-        // app show it too (main.py save_turn; a guest's stay on this Deck).
-        if (liveGame && ps.progressSession) {
-          void saveTurn({ session:ps.progressSession, progress,
+        // app show it too (main.py save_turn; a guest's stay on this Deck until they link one).
+        if (liveGame) {
+          void saveTurn({ ...(ps.progressSession ? { session:ps.progressSession } : {}), progress,
             game: liveGame,
             turn: { companionNow:answerTurn.nowGoal!==false, id: answerTurn.visualId!, q: opts.audio ? res.heard || "" : q, voice: !!opts.audio, at: askedAt, answer: res.text, model: res.modelUsed, title: res.title, steps: res.steps, combat: res.combat, sources: res.sourceLinks },
             place: res.place?.name ? res.place : null,
@@ -789,7 +789,7 @@ export function QuickAccessPanel() {
           )}
         </>
       )}
-      {chat.signInNudge && !chat.busy && <SignInNudge />}
+      {chat.signInNudge && !chat.busy && <SignInNudge onLinked={refreshState} />}
     </>
   );
 

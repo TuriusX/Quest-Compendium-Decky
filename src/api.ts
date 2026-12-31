@@ -321,6 +321,10 @@ export const saveTurn = callable<[req: { session?:string; progress?:StepEdit[]; 
 /** The game's story (server chronicle.ts): write is "Previously on…" (writes the days not written yet, gives the recap). */
 export const chronicle = callable<[req: { game: { name: string; appId: number }; tz: string; write?: boolean }], { ok: boolean; on?: boolean; guest?: boolean; recap?: string; reason?: string; wrote?: number; pending?: number }>("chronicle");
 export const accountTurns = callable<[req: { game: GameInfo }], { ok: boolean; guest?: boolean; turns: SharedTurn[]; talk?: TalkMessage[]; erasedAt?: number }>("account_turns");
+/** A guest's own questions for this game, kept on this Deck (Dec 31 2026): shown again after Steam restarts. */
+export const guestTurns = callable<[req: { game: GameInfo }], { ok: boolean; turns: SharedTurn[] }>("guest_turns");
+/** A step a guest ticked, kept with its answer; both go to the account when they link one. */
+export const guestStep = callable<[edit: StepEdit], boolean>("guest_step");
 export type StepEdit={mid:string;index:number;text:string;done:boolean;tabId?:string;answerId?:string};
 export type Snapshot={ok:boolean;answersOnly?:boolean;guest?:boolean;pending?:boolean;unchanged?:boolean;ambiguous?:boolean;conflict?:boolean;stamp?:number;tabId?:string;turns?:SharedTurn[];focus?:string|null;talk?:TalkMessage[];erasedAt?:number;place?:string};
 export const companionSync=callable<[req:{game:GameInfo;session:string;since?:number;edit?:StepEdit}],Snapshot>("companion_sync");

@@ -1,12 +1,13 @@
 import {useState,useEffect,useRef} from 'react';
 import {PanelSectionRow,DialogButton} from '@decky/ui';
 import qrcode from 'qrcode-generator';
-import {companionSync,type GameInfo,type StepEdit,type Turn} from '../api';
+import {companionSync,guestStep,guestTurns,type GameInfo,type StepEdit,type Turn} from '../api';
 import {editFor,reconcile} from '../companion';
+import {mergeShared} from '../accountSync';
 import {dropBefore,getChat,keepRecentShots,setChat,startedOverAt} from '../store';
 import {talkDropBefore,talkFromAccount} from '../talk';
 import {rememberPlace} from '../qcGuides';
-import {getLocale} from '../i18n';
+import {getLocale,t} from '../i18n';
 
 const words={
   en:['Phone companion','Synced','Saving…','Offline · retrying','Check progress','Link account','Choose one save' ],
@@ -54,8 +55,22 @@ export function useCompanion(game:Game|null|undefined,session:string|undefined,v
     poll.current=run;setStatus(2);void run();
     return ()=>{alive=false;clearTimeout(timer);poll.current=null};
   },[visible,session,game?.key,game?.appId,game?.name,!!game?.ask,key,busy]);
+  // A guest's own questions, kept on this Deck: back in the conversation after Steam restarts. (A linked Deck gets none
+  // here: main.py guest_turns.)
+  useEffect(()=>{
+    if(!visible||session||!game||game.ask||game.key!==key||busy)return;
+    let alive=true;
+    void guestTurns({game:{name:game.name,appId:game.appId}}).then(r=>{
+      if(!alive||!r?.ok||getChat().gameKey!==key||getChat().busy)return;
+      const after=startedOverAt(key);
+      const merged=mergeShared(getChat().history,r.turns.filter(s=>s.at>after).map(s=>({...s,q:s.q||t('talk.voice')})));
+      if(merged)setChat({history:keepRecentShots(merged)});
+    }).catch(()=>{});
+    return ()=>{alive=false};
+  },[visible,session,game?.key,!!game?.ask,key,busy]);
   const change=(turn:Turn,index:number,done:boolean)=>{
     const edit=editFor(getChat().history,turn,index,done);
+    if(edit&&!session)void guestStep(edit).catch(()=>{});
     if(edit&&poll.current&&status!==9)poll.current(edit);
   };
   return {change,status:!session?5:!game||game.ask||game.key!==key?8:status};

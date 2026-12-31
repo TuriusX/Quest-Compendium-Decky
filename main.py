@@ -1092,12 +1092,25 @@ class AdBlocker:
 
 # Questions waiting to be saved to the account (save_turn): at most this many, the newest kept.
 TURN_QUEUE_MAX = 20
+# A guest's questions and answers kept on this Deck: the newest ones, for this long (Dec 31 2026).
+GUEST_TURNS_MAX = TURN_QUEUE_MAX
+GUEST_TURNS_DAYS = 30
 
 
 def _retry_turn(status: int) -> bool:
     """Worth sending again later: no answer at all (offline, timed out), signed out for a moment, too many at once, or a
     server error. A request the server refuses (400, 413) would be refused again."""
     return status == 0 or status in (401, 403, 408, 429) or status >= 500
+
+
+def _game_name(row: Dict[str, Any]) -> str:
+    """The game a waiting question is about, as its name is compared (spaces and capitals don't matter)."""
+    return re.sub(r"\s+", " ", str(((row.get("game") or {}).get("name")) or "")).strip().lower()
+
+
+def _turn_mid(turn_id: Any) -> str:
+    """The account's message id of a question asked on this Deck (src/accountSync.ts deckMid)."""
+    return f"d{turn_id}-q"
 
 
 class Plugin:
@@ -1687,7 +1700,7 @@ class Plugin:
     # ---- the account's questions (owner, Dec 1 2026: the Deck, the desktop app and the web app share each game's) ------
 
     async def _account_token(self) -> Optional[str]:
-        """A linked account's token, or None (a guest's questions stay on this Deck)."""
+        """A linked account's token, or None (a guest's questions stay on this Deck until they link: guestTurns)."""
         if not self.state.get("auth"):
             return None
         token, is_guest, _ = await self._bearer()
@@ -1700,6 +1713,10 @@ class Plugin:
             payload = dict(req)
             edits = payload.pop("progress", [])
             payload.pop("session", None)
+            if not self.state.get("auth"):
+                if not req.get("session"):
+                    self._keep_guest_turn(payload, edits)
+                return {"ok": False, "guest": True}
             if edits and req.get("session"):
                 queue = self.state["auth"].setdefault("stepQueue", [])
                 queue.extend({"game": req["game"], "edit": edit} for edit in edits[:8])
@@ -1724,6 +1741,88 @@ class Plugin:
             self._queue_turn(req)
             self._save()
         return {"ok": ok, **({"queued": True} if not ok and _retry_turn(status) else {})}
+
+    # ---- a guest's questions (Dec 31 2026: the sign-in card says "save this conversation across devices", but what was
+    # asked before signing in never reached the account, and was gone when Steam restarted). Kept on this Deck only, sent
+    # nowhere, until the player links an account: then they go to it like any other answer. -------------------------------
+
+    def _guest_turns(self) -> List[Dict[str, Any]]:
+        oldest = (time.time() - GUEST_TURNS_DAYS * 86400) * 1000
+        return [x for x in (self.state.get("guestTurns") or [])
+                if isinstance(x, dict) and isinstance(x.get("turn"), dict) and float(x["turn"].get("at") or 0) >= oldest]
+
+    def _keep_guest_turn(self, req: Dict[str, Any], edits: Any = None) -> None:
+        turn = req.get("turn") if isinstance(req.get("turn"), dict) else {}
+        if not turn.get("id") or not turn.get("answer") or not _game_name(req):
+            return
+        waiting = [x for x in self._guest_turns() if x["turn"].get("id") != turn["id"]]
+        self.state["guestTurns"] = (waiting + [req])[-GUEST_TURNS_MAX:]
+        for edit in (edits or [])[:8]:
+            self._keep_guest_step(edit)
+        self._save()
+
+    def _keep_guest_step(self, edit: Any) -> bool:
+        """A step ticked (or unticked) by a guest, kept with its answer."""
+        if not isinstance(edit, dict) or not isinstance(edit.get("index"), int):
+            return False
+        for x in self.state.get("guestTurns") or []:
+            if isinstance(x, dict) and _turn_mid((x.get("turn") or {}).get("id")) == edit.get("mid"):
+                ticks = [e for e in (x.get("ticks") or []) if e.get("index") != edit["index"]]
+                if edit.get("done"):
+                    ticks.append({"mid": edit["mid"], "index": edit["index"], "text": str(edit.get("text") or "")[:400], "done": True})
+                x["ticks"] = ticks
+                return True
+        return False
+
+    async def guest_step(self, edit: Dict[str, Any]) -> bool:
+        async with self._companion_lock():
+            if self.state.get("auth") or not self._keep_guest_step(edit):
+                return False
+            self._save()
+            return True
+
+    async def guest_turns(self, req: Dict[str, Any]) -> Dict[str, Any]:
+        """A guest's own questions and answers for this game, as account_turns gives a linked account's: the panel shows
+        them again after Steam restarts. Read from this Deck; nothing is sent."""
+        name = _game_name(req)
+        if self.state.get("auth") or not name:
+            return {"ok": False, "turns": []}
+        turns = []
+        for x in self._guest_turns():
+            if _game_name(x) != name:
+                continue
+            t = x["turn"]
+            turns.append({
+                "mid": _turn_mid(t.get("id")), "q": str(t.get("q") or ""), "answer": t["answer"], "at": t["at"],
+                "model": t.get("model"), "title": t.get("title"), "steps": t.get("steps"), "combat": bool(t.get("combat")),
+                "place": (x.get("place") or {}).get("name"), "sources": t.get("sources"),
+                "doneSteps": sorted(e["index"] for e in x.get("ticks") or []),
+            })
+        return {"ok": True, "turns": turns}
+
+    def _hand_over_guest_turns(self) -> None:
+        """The account is in: the guest's questions and ticked steps wait to be sent to it, oldest first."""
+        turns = self._guest_turns()
+        self.state.pop("guestTurns", None)
+        if not turns:
+            return
+        names = [_game_name(x) for x in turns]
+        steps = []
+        for x in turns:
+            steps += [{"game": x["game"], "edit": e} for e in x.pop("ticks", None) or []]
+            # The first one sent would stay the game's current task: with several, the account picks the latest itself.
+            if names.count(_game_name(x)) > 1:
+                x["turn"] = {**x["turn"], "companionNow": False}
+        self.state["turnQueue"] = turns[-TURN_QUEUE_MAX:]
+        if steps:
+            self.state["auth"]["stepQueue"] = steps
+
+    async def _send_waiting_turns(self) -> None:
+        """Right after linking: the guest's questions go to the account without waiting for the next one."""
+        async with self._companion_lock():
+            token = await self._account_token()
+            if token:
+                await self._flush_turns(token)
 
     async def _send_turn(self, token: str, req: Dict[str, Any]) -> "tuple[bool, int]":
         status, data = await self._http("POST", "/api/account/turn", body=req, token=token, timeout_s=SHORT_TIMEOUT_S)
@@ -1808,10 +1907,11 @@ class Plugin:
         except (TypeError, ValueError):
             app_id = 0
         e = {"game": {"name": name, "appId": app_id}, "at": int(time.time() * 1000)}
-        waiting = [x for x in (self.state.get("turnQueue") or []) if isinstance(x, dict)]
-        kept = [x for x in waiting if re.sub(r"\s+", " ", str(((x.get("game") or {}).get("name")) or "")).strip().lower() != name.lower()]
-        if len(kept) != len(waiting):
-            self.state["turnQueue"] = kept
+        for waits in ("turnQueue", "guestTurns"):
+            waiting = [x for x in (self.state.get(waits) or []) if isinstance(x, dict)]
+            kept = [x for x in waiting if _game_name(x) != name.lower()]
+            if len(kept) != len(waiting):
+                self.state[waits] = kept
         if not self.state.get("auth"):
             self._save()
             return {"ok": True, "guest": True}
@@ -2598,10 +2698,13 @@ class Plugin:
                 "expiresAt": time.time() + (_to_int(data.get("expiresIn")) or 3600),
                 "email": data.get("email"),
             }
+            self._hand_over_guest_turns()
             self.state["relink_needed"] = False
             self.pending_link = None
             self._save()
             self._funnel_soon("signin")
+            if self.state.get("turnQueue"):
+                asyncio.get_running_loop().create_task(self._send_waiting_turns())
             return {"status": "linked", "email": data.get("email")}
         if status == 200 and data.get("status") == "pending":
             return {"status": "pending"}

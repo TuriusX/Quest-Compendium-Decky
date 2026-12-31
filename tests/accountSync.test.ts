@@ -34,5 +34,13 @@ test("turns from before times were kept stay together after the one before them"
   assert.deepEqual(r.map((t) => t.text), ["old q", "old a", "a note", "Anything to miss?", "Shadow's scene."]);
 });
 
+test("a guest's own questions come back after a restart with their ticked steps", () => {
+  const kept: SharedTurn = { mid: deckMid("v1"), q: "Vargas?", answer: "Use Blitz.", at: 300, steps: [{ kind: "step", text: "Use Blitz" }], doneSteps: [0] };
+  const r = mergeShared([], [kept])!;
+  assert.equal(r[0].mid, "dv1-q");
+  assert.deepEqual(r[1].doneSteps, [0]);
+  assert.equal(mergeShared(r, [kept]), null);
+});
+
 console.log(`\n${passed} tests passed`);
 process.exit(process.exitCode || 0);

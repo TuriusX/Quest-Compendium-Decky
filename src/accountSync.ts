@@ -13,6 +13,7 @@ export function turnsFromShared(s: SharedTurn): [Turn, Turn] {
   if (s.model) answer.model = s.model;
   if (s.title) answer.title = s.title;
   if (s.steps?.length) answer.steps = s.steps;
+  if (s.doneSteps?.length) answer.doneSteps = s.doneSteps;
   if (s.combat) answer.combat = true;
   if (s.place) answer.place = s.place;
   if (s.sources?.length) answer.sourceLinks = s.sources;

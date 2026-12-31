@@ -18,8 +18,9 @@ const dismissedToday = () => {
 /**
  * The one sign-in prompt guests see, under the answer that used their last question today (or the limit message):
  * what linking an account gives them and the "Link with your phone" QR code. "Not now" hides it for the rest of the day.
+ * onLinked: the panel reads who's signed in again, so the next answers are saved and the conversation syncs right away.
  */
-export function SignInNudge() {
+export function SignInNudge({ onLinked }: { onLinked: () => Promise<void> }) {
   const [hidden, setHidden] = useState(dismissedToday);
   if (hidden) return null;
   const close = () => {
@@ -41,6 +42,7 @@ export function SignInNudge() {
       <LinkView
         autoStart
         onLinked={async () => {
+          await onLinked();
           try {
             const res = await getQuota();
             if (res.ok && res.quota) setChat({ quota: res.quota, signInNudge: false });

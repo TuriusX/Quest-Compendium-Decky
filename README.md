@@ -99,6 +99,9 @@ The illustrated example runs on your Deck. It never sends a question, screenshot
   what's worth getting there (no screenshot, no question).
 - **Stored on your Deck:** your settings, a random guest ID, and (if linked) sign-in tokens, in Decky's settings folder for
   this plugin, readable only by your user. Unlink from the Account section to remove the tokens.
+- **As a guest:** your last 20 questions and answers about a game (up to 30 days, no screenshots) are kept there too, so
+  they're still in the conversation after a restart. When you link an account they're saved to it and removed from that
+  folder. Delete this playthrough removes a game's.
 - **Usage counts.** A random installation ID lets the server count the first panel open, sign-in, game detected, question and return on a later day. These events include the plugin version, first-use date and whether the installation predates counting. They contain no questions, game titles, screenshots or audio. A linked account's sign-in token lets the server exclude owner and test installs.
 
 The server's own data handling is described in the [Quest Compendium privacy policy](https://quest-compendium-890629309063.us-east1.run.app/privacy).
