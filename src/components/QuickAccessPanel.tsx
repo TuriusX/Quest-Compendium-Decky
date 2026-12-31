@@ -597,7 +597,7 @@ export function QuickAccessPanel() {
   const askQuick = (id: QuickId) => submit(t(quickLabelKey(id)), { quick: id, ...(id === "where" ? { shot: true } : {}) });
   // The chips that fit (as in the desktop app): starters before an answer, two follow-ups after it ("Show me where on
   // screen" needs an answer about a screenshot and a fresh screenshot of the game now).
-  const chips = quickChips({ asked: canFollow, combat: !!last?.turn.combat, canShowWhere: canNextTurn && !!last?.turn.sawShot && !last.turn.precision });
+  const chips = quickChips({ noGame: !game && !chat.history.length, asked: canFollow, combat: !!last?.turn.combat, canShowWhere: canNextTurn && !!last?.turn.sawShot && !last.turn.precision });
   const tab = browser.tab;
   const firstAsk = ONE_TAB && chat.history.length === 0 && !chat.busy;
   const starterGame = game && !game.ask && !game.stream && game.key === chat.gameKey ? game : null;
@@ -820,7 +820,7 @@ export function QuickAccessPanel() {
       <PanelSectionRow>
         <Focusable className="qc-suggest" flow-children="vertical">
           {selected&&<DialogButton className="qc-sug" disabled={chat.busy} onClick={()=>selectTitle(null)}>{selected.name} ×</DialogButton>}
-          {firstAsk && <FirstAsk key={chat.gameKey} game={starterGame} gameKey={chat.gameKey} ready={!!ps}
+          {firstAsk && <FirstAsk key={chat.gameKey} game={starterGame} noGame={!game} gameKey={chat.gameKey} ready={!!ps}
             more={moreOpen ? [...chips.shown.slice(starterGame ? 0 : 2), ...chips.extra] : []}
             onSend={(text, quick) => void submit(text, { quick })} />}
           {!firstAsk && chips.shown.slice(0, chips.extra.length > 0 ? 2 : 3).map((id) => (

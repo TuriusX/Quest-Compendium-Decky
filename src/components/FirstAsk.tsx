@@ -10,13 +10,15 @@ import { openTyping } from "./TypeModal";
 
 type Props = {
   game: RunningGame | null;
+  /** Nothing is running: an invitation to start a game or ask about any game, instead of questions about "here". */
+  noGame: boolean;
   gameKey: string | null;
   ready: boolean;
   more: QuickId[];
   onSend: (text: string, quick?: QuickId) => void;
 };
 
-export function FirstAsk({ game, gameKey, ready, more, onSend }: Props) {
+export function FirstAsk({ game, noGame, gameKey, ready, more, onSend }: Props) {
   const t = useT();
   const locale = getLocale();
   const copy = starterCopy[locale];
@@ -40,8 +42,8 @@ export function FirstAsk({ game, gameKey, ready, more, onSend }: Props) {
     });
   };
 
-  const pick = (text: string, id?: QuickId) => (
-    <DialogButton key={id || text} className="qc-sug qc-starter" disabled={!ready} onClick={() => edit(text, id)}>
+  const pick = (text: string, id?: QuickId, initial = text) => (
+    <DialogButton key={id || text} className="qc-sug qc-starter" disabled={!ready} onClick={() => edit(initial, id)}>
       <FaKeyboard aria-hidden="true" className="qc-sug-icon" />
       <span className="qc-sug-text">{text}</span>
       <FaChevronRight aria-hidden="true" className="qc-sug-go" />
@@ -49,8 +51,9 @@ export function FirstAsk({ game, gameKey, ready, more, onSend }: Props) {
   );
   return (
     <>
-      {!example && <div className="qc-starter-hint">{copy.hint}</div>}
-      {!example && prompts.map(({ text, id }) => pick(text, id))}
+      {!example && <div className="qc-starter-hint">{noGame ? copy.noGame : copy.hint}</div>}
+      {!example && noGame && pick(copy.anyGame, undefined, "")}
+      {!example && !noGame && prompts.map(({ text, id }) => pick(text, id))}
       <DialogButton key="example" className="qc-sug qc-example-toggle" aria-expanded={example}
         onClick={() => setExample(open => !open)}>
         {example ? <FaReply aria-hidden="true" /> : <FaCamera aria-hidden="true" />}

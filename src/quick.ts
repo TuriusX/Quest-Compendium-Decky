@@ -17,9 +17,11 @@ export const quickLabelKey = (id: QuickId): string => LABEL_KEYS[id] ?? `quick.$
  * The chips that fit where the player is (as in the desktop app): before the first question three starters ("How do
  * I beat this?" in a fight, else "Best gear for where I am"); after an answer two follow-ups (in a fight: beat this,
  * then what's after; else what's after, then "Show me where on screen" when it can, else anything missable). The rest
- * are in the pull-down.
+ * are in the pull-down. noGame: nothing running and nothing asked yet, so there's no "here" to ask about: none (each led
+ * to "Where are you now?" with no game to be in, Dec 31 2026).
  */
-export function quickChips(o: { asked: boolean; combat?: boolean; canShowWhere?: boolean }): { shown: QuickId[]; extra: QuickId[] } {
+export function quickChips(o: { asked: boolean; combat?: boolean; canShowWhere?: boolean; noGame?: boolean }): { shown: QuickId[]; extra: QuickId[] } {
+  if (o.noGame) return { shown: [], extra: [] };
   const shown: QuickId[] = !o.asked
     ? ["next", "missable", o.combat ? "fight" : "gear"]
     : o.combat
